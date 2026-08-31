@@ -1,0 +1,32 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.claude
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Generated from the CAMUS dataset, which is CC BY-NC-SA and not ours to
+# redistribute. Run `npm run import:camus -- --patients N` to rebuild these
+# locally (it downloads straight from the dataset's own server).
+/public/scans/
+/src/data/scans/
+/.camus-cache/

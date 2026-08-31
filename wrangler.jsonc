@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Change this if you want a different *.workers.dev subdomain.
+  "name": "cardiac-anatomy-quiz",
+  "compatibility_date": "2026-08-31",
+  // Pure static site — Vite's build output, served directly with no Worker
+  // code. "not_found_handling: single-page-application" makes deep links
+  // (e.g. reloading mid-quiz) fall back to index.html instead of 404ing.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
