@@ -1,13 +1,16 @@
-import type { Attempt, RegionStats } from './types';
+import type { Attempt, RegionStats, WorkflowStats } from './types';
 
 const KEY = 'cardiac-anatomy-quiz.v1';
 
 interface Store {
   stats: Record<string, RegionStats>;
   history: Attempt[];
+  /** Keyed by workflow id. Absent in stores written before workflows existed,
+   *  which is why every read defaults it. */
+  workflows: Record<string, WorkflowStats>;
 }
 
-const empty: Store = { stats: {}, history: [] };
+const empty: Store = { stats: {}, history: [], workflows: {} };
 
 function statKey(diagramId: string, regionId: string) {
   return `${diagramId}/${regionId}`;
@@ -18,7 +21,11 @@ function read(): Store {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...empty };
     const parsed = JSON.parse(raw) as Store;
-    return { stats: parsed.stats ?? {}, history: parsed.history ?? [] };
+    return {
+      stats: parsed.stats ?? {},
+      history: parsed.history ?? [],
+      workflows: parsed.workflows ?? {},
+    };
   } catch {
     return { ...empty };
   }
@@ -70,6 +77,24 @@ export function masteryOf(
   return solid / regionIds.length;
 }
 
+export function loadWorkflowStats(): Record<string, WorkflowStats> {
+  return read().workflows;
+}
+
+/** Records a finished run. Best is fewest wrong presses, so repeating a
+ *  procedure you already know clean cannot make your record worse. */
+export function recordWorkflowRun(workflowId: string, misses: number): Record<string, WorkflowStats> {
+  const store = read();
+  const prev = store.workflows[workflowId];
+  store.workflows[workflowId] = {
+    runs: (prev?.runs ?? 0) + 1,
+    bestMisses: prev ? Math.min(prev.bestMisses, misses) : misses,
+    lastRun: Date.now(),
+  };
+  write(store);
+  return store.workflows;
+}
+
 export function resetProgress() {
-  write({ ...empty, stats: {}, history: [] });
+  write({ stats: {}, history: [], workflows: {} });
 }

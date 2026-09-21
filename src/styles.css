@@ -25,6 +25,20 @@
   --art-lung-light: #46333a;
   --art-vessel: #3f5a78;
 
+  /* Console diagrams. A machine is grey plastic under theatre lighting, so
+     these are deliberately desaturated — the only colour on a console is the
+     one key that is lit, and that should stay the thing your eye finds. */
+  --machine-body: #2d3440;
+  --machine-body-dark: #232932;
+  --machine-key: #3c4552;
+  --machine-key-live: #47525f;
+  --machine-knob: #49535f;
+  --machine-ball: #5b6673;
+  --machine-screen: #16202e;
+  --machine-screen-tile: #22344a;
+  --machine-line: #59636f;
+  --machine-ink: #d5dbe3;
+
   --radius: 12px;
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -56,6 +70,17 @@
     --art-lung: #f7abad;
     --art-lung-light: #fbd4d2;
     --art-vessel: #95b5df;
+
+    --machine-body: #dfe2e6;
+    --machine-body-dark: #c6ccd3;
+    --machine-key: #eef0f3;
+    --machine-key-live: #e2e6ea;
+    --machine-knob: #d3d8de;
+    --machine-ball: #b9c0c8;
+    --machine-screen: #26303d;
+    --machine-screen-tile: #3a4c63;
+    --machine-line: #8e979f;
+    --machine-ink: #2b333d;
   }
 }
 
@@ -75,7 +100,9 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 
 .app {
-  max-width: 1100px;
+  /* Callout labels need gutters either side of the drawing, so the stage earns
+     the extra width back. */
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 16px 40px;
   display: flex;
@@ -148,6 +175,70 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
   gap: 12px;
 }
+
+/* ---------- home sections ---------- */
+
+.homesection { margin-bottom: 26px; }
+
+.sectionhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  margin-bottom: 4px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.sectionhead:hover .title { color: var(--text); }
+
+.sectionhead .title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-faint);
+  font-weight: 600;
+  transition: color 0.12s;
+}
+
+.sectionhead .count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* A caret that rotates rather than a glyph that swaps, so the header does not
+   reflow by a pixel every time a section is opened. */
+.sectionhead .chev {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--text-faint);
+  border-bottom: 1.5px solid var(--text-faint);
+  transform: rotate(-45deg);
+  transition: transform 0.16s;
+}
+.sectionhead[aria-expanded='true'] .chev { transform: rotate(45deg); }
+
+.sectionblurb {
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 70ch;
+  margin: 10px 0 14px;
+}
+
+/* Dozens of imported scans that differ only by patient number do not each
+   need a full-size card. */
+.cards.dense {
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 9px;
+}
+.cards.dense .card { padding: 10px; gap: 6px; }
+.cards.dense .card .name { font-size: 12.5px; }
+.cards.dense .card .meta { font-size: 11px; padding-top: 4px; }
+.cards.dense .thumb, .cards.dense .thumb .diagram { height: 62px; }
 
 .card {
   background: var(--bg-panel);
@@ -232,6 +323,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (max-width: 820px) {
   .quiz { grid-template-columns: 1fr; }
+
+  /* Callout gutters make the frame much wider than it is tall, and squeezing
+     that into a phone's width leaves the labels too small to read. Give the
+     drawing a floor and let the stage scroll sideways instead — the page
+     itself still never scrolls horizontally. */
+  .stage { overflow-x: auto; overscroll-behavior-x: contain; }
+  .stage .diagram { min-width: 680px; }
 }
 
 .stage {
@@ -335,6 +433,46 @@ button { font: inherit; color: inherit; cursor: pointer; }
   stroke: var(--stage-bg);
   stroke-linejoin: round;
   font-weight: 600;
+}
+
+/* ---------- procedures ---------- */
+
+/* A workflow card has no diagram of its own — it moves between several — so it
+   leads with its name instead of a thumbnail. */
+.card.flow { gap: 6px; }
+.card.flow .meta { padding-top: 10px; }
+
+/* Which console you are looking at, for the steps that move between them. */
+.stagetag {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 1;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  background: var(--stage-bg);
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.convention {
+  border: 1px solid var(--hint);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--hint) 12%, transparent);
+}
+.convention b { color: var(--text); }
+
+.artlabel {
+  font-family: var(--font);
+  dominant-baseline: middle;
+  user-select: none;
 }
 
 .credit {

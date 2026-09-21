@@ -3,6 +3,7 @@ import { chestSection } from './chestSection';
 import { fourChamber } from './fourChamber';
 import { plax } from './plax';
 import { psaxAortic } from './psaxAortic';
+import { machines } from './machines';
 
 export const illustrated: Diagram[] = [chestSection, fourChamber, plax, psaxAortic];
 
@@ -21,8 +22,76 @@ export const scans: Diagram[] = Object.keys(scanModules)
     !!value && typeof value === 'object' && 'regions' in value && 'viewBox' in value,
   );
 
-export const diagrams: Diagram[] = [...illustrated, ...scans];
+export const diagrams: Diagram[] = [...illustrated, ...scans, ...machines];
+
+export { machines };
 
 export function diagramById(id: string): Diagram | undefined {
   return diagrams.find((d) => d.id === id);
 }
+
+/** One band of the home screen. */
+export interface HomeSection {
+  id: string;
+  title: string;
+  blurb?: string;
+  diagrams: Diagram[];
+  /** Starts folded away. The imported scans are dozens of near-identical
+   *  cards, and left open they bury everything else on the page. */
+  startClosed?: boolean;
+  /** Smaller cards, no subtitle — for a long list whose entries differ only
+   *  by which patient they came from. */
+  dense?: boolean;
+  /** 'tail' sections render below the procedures band rather than above it,
+   *  which is how the imported scans stay at the very bottom of the page. */
+  placement?: 'main' | 'tail';
+}
+
+/** Machine views, split into one section per console, in the order the
+ *  machines array declares them. */
+function byMachine(): HomeSection[] {
+  const order: string[] = [];
+  const grouped = new Map<string, Diagram[]>();
+  for (const diagram of machines) {
+    const key = diagram.machine ?? 'Machines';
+    if (!grouped.has(key)) {
+      grouped.set(key, []);
+      order.push(key);
+    }
+    grouped.get(key)!.push(diagram);
+  }
+  return order.map((name) => ({
+    id: `machine-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    title: name,
+    blurb: 'Console, screens and the controls you drive them with.',
+    diagrams: grouped.get(name)!,
+  }));
+}
+
+/** The home screen, top to bottom. Anatomy first because that is what most
+ *  sessions are for, then a section per machine, and the imported scans last
+ *  and folded away — there can be a hundred of them and they are the least
+ *  likely thing to be looking for. */
+const allSections: HomeSection[] = [
+  {
+    id: 'anatomy',
+    title: 'Echo anatomy',
+    blurb: 'Illustrated views — the layout, before speckle and dropout get in the way.',
+    diagrams: illustrated,
+  },
+  ...byMachine(),
+  {
+    id: 'scans',
+    title: 'Real scans',
+    blurb:
+      'Real echocardiograms with a clinical expert’s own segmentation as the answer key. Same three structures on every one, on a different heart each time.',
+    diagrams: scans,
+    startClosed: true,
+    dense: true,
+    placement: 'tail',
+  },
+];
+
+/** Empty sections are dropped — the scan folder is empty until the importer
+ *  has been run, and an empty band with a zero count is just noise. */
+export const homeSections: HomeSection[] = allSections.filter((s) => s.diagrams.length > 0);

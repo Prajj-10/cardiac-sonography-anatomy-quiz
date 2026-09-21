@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Question } from '../quiz';
+import { answerIdOf } from '../quiz';
 import type { Diagram, Region, RegionStats } from '../types';
 import { recordAttempt } from '../storage';
 import { DiagramView, type RegionState } from './DiagramView';
@@ -27,6 +28,10 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
   const [usedHint, setUsedHint] = useState(false);
 
   const q = questions[index];
+
+  const answerId = answerIdOf(q);
+  // "the left atrium" but "B-Flow": key legends are proper names.
+  const the = diagram.section === 'machine' ? '' : 'the ';
 
   const answer = (correct: boolean, pickedId?: string) => {
     if (answered) return;
@@ -56,9 +61,13 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
     setUsedHint(false);
   };
 
+  // 'find' and 'function' both end in a click on the diagram; 'name' and
+  // 'cross' both highlight the region and answer from a list.
+  const isPointing = q.mode === 'find' || q.mode === 'function';
+
   const states = useMemo(() => {
     const s: Record<string, RegionState> = {};
-    if (q.mode === 'name') {
+    if (!isPointing) {
       for (const r of diagram.regions) s[r.id] = r.id === q.region.id ? 'target' : 'muted';
     } else if (answered) {
       s[q.region.id] = 'correct';
@@ -69,7 +78,7 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
       for (const r of diagram.regions) if (r.group !== q.region.group) s[r.id] = 'muted';
     }
     return s;
-  }, [q, answered, usedHint, diagram]);
+  }, [q, answered, usedHint, diagram, isPointing]);
 
   const labelled = answered ? [q.region.id] : [];
 
@@ -78,12 +87,19 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
       <div>
         <div className="prompt-wrap">
           <p className="prompt">
-            {q.mode === 'find' ? (
+            {q.mode === 'find' && (
               <>
-                Find the <b>{q.region.name}</b>
+                Find {the}
+                <b>{q.region.name}</b>
               </>
-            ) : (
-              <>What is the highlighted structure?</>
+            )}
+            {q.mode === 'function' && <>{q.region.task} <b>Which control?</b></>}
+            {q.mode === 'name' && <>What is the highlighted structure?</>}
+            {q.mode === 'cross' && (
+              <>
+                That is <b>{q.region.name}</b>. Which control does the same job on the{' '}
+                <b>{q.answerMachine}</b>?
+              </>
             )}
           </p>
           <div className="scorebar">
@@ -104,20 +120,21 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
             diagram={diagram}
             states={states}
             labelled={labelled}
-            interactive={q.mode === 'find' && !answered}
-            onPick={(id) => answer(id === q.region.id, id)}
+            labelSpace
+            interactive={isPointing && !answered}
+            onPick={(id) => answer(id === answerId, id)}
           />
           <Credit diagram={diagram} />
         </div>
       </div>
 
       <div className="side">
-        {q.mode === 'name' && (
+        {q.choices && (
           <div className="choices">
-            {q.choices!.map((choice: Region) => {
+            {q.choices.map((choice: Region) => {
               const cls = !answered
                 ? ''
-                : choice.id === q.region.id
+                : choice.id === answerId
                   ? ' correct'
                   : choice.id === answered.pickedId
                     ? ' wrong'
@@ -127,7 +144,7 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
                   key={choice.id}
                   className={`choice${cls}`}
                   disabled={!!answered}
-                  onClick={() => answer(choice.id === q.region.id, choice.id)}
+                  onClick={() => answer(choice.id === answerId, choice.id)}
                 >
                   {choice.name}
                 </button>
@@ -144,10 +161,10 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
                   ? usedHint
                     ? 'Right — but it came with a hint, so it will come round again.'
                     : 'Correct'
-                  : `That was the ${nameOf(diagram, answered.pickedId) ?? 'wrong spot'}.`}
+                  : wrongLabel(q, diagram, answered.pickedId)}
               </span>
               <span className="note">
-                <b>{q.region.name}</b> — {q.region.note}
+                <b>{explained(q).name}</b> — {explained(q).note}
               </span>
             </div>
             <button className="primary" onClick={next} autoFocus>
@@ -156,13 +173,13 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
           </>
         ) : (
           <>
-            {q.mode === 'find' && (
+            {isPointing && (
               <button className="iconbtn" onClick={() => setUsedHint(true)} disabled={usedHint}>
                 {usedHint ? `Hint: it is one of the ${groupWord(q.region.group)}` : 'Give me a hint'}
               </button>
             )}
             <div className="hintline">
-              {q.mode === 'find' ? 'Click it on the diagram.' : 'Pick the name.'}
+              {isPointing ? 'Click it on the diagram.' : 'Pick the name.'}
             </div>
           </>
         )}
@@ -175,8 +192,32 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
   );
 }
 
-function nameOf(diagram: Diagram, id?: string) {
-  return diagram.regions.find((r) => r.id === id)?.name;
+/** How a wrong answer is named back. Key legends are proper names and take no
+ *  article, anatomical structures do. */
+function wrongLabel(question: Question, diagram: Diagram, pickedId?: string) {
+  const name = pickedName(question, diagram, pickedId);
+  if (!name) return 'That was the wrong spot.';
+  const machine = question.mode === 'cross' || diagram.section === 'machine';
+  return `That was ${machine ? '' : 'the '}${name}.`;
+}
+
+/** What the wrong pick was. For most modes that is a region on this diagram;
+ *  for a cross-machine question the choices came from the other console, so
+ *  look there instead. */
+function pickedName(question: Question, diagram: Diagram, id?: string) {
+  if (!id) return undefined;
+  const fromChoices = question.choices?.find((c) => c.id === id);
+  return (fromChoices ?? diagram.regions.find((r) => r.id === id))?.name;
+}
+
+/** Which region the explanation should be about. Cross-machine questions are
+ *  asking about the counterpart, so that is the one worth explaining. */
+function explained(question: Question): Region {
+  if (question.mode === 'cross') {
+    const answer = question.choices?.find((c) => c.id === question.answerId);
+    if (answer) return answer;
+  }
+  return question.region;
 }
 
 function groupWord(group: Region['group']) {
@@ -189,6 +230,14 @@ function groupWord(group: Region['group']) {
     apparatus: 'valve apparatus',
     neighbour: 'surrounding structures',
     window: 'acoustic windows',
+    mode: 'imaging mode controls',
+    gain: 'gain controls',
+    measure: 'measurement and annotation keys',
+    capture: 'capture and storage keys',
+    exam: 'patient and exam keys',
+    transducer: 'transducers and ports',
+    screen: 'screen regions',
+    navigate: 'navigation and system controls',
   };
   return words[group];
 }

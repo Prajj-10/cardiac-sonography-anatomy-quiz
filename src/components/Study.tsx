@@ -26,6 +26,7 @@ export function Study({ diagram }: { diagram: Diagram }) {
           diagram={diagram}
           states={states}
           labelled={labelled}
+          labelSpace
           interactive
           onPick={(id) => setSelected(diagram.regions.find((r) => r.id === id) ?? null)}
         />

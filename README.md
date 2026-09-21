@@ -15,6 +15,59 @@ keep missing.
 
 Optionally, real echocardiograms — see [Adding real scans](#adding-real-scans).
 
+## The machines
+
+Knowing the anatomy is half of it; the other half is being able to drive the
+machine it appears on. Eight console views, drawn as original vector schematics:
+
+| View | Controls | Covers |
+| --- | --- | --- |
+| GE LOGIQ S8 · console | 26 | Every hard key — power, TGC, the mode row, the annotation cluster, trackball, freeze, store |
+| GE LOGIQ S8 · touch panel | 16 | Workflow column, probe slots, and the six touch-control idioms |
+| GE LOGIQ S8 · monitor | 10 | Header bar, image area, clipboard, trackball status readout |
+| Philips Affiniti 70 · control panel | 12 | The deck, grouped into the pods your hand actually learns |
+| Philips Affiniti 70 · soft keys & trackball | 13 | Both clusters key by key, plus the arbitration icon |
+| Philips Affiniti 70 · touch screen | 10 | Workflow area, tabs, controls, soft key strip |
+| Philips Affiniti 70 · image display | 5 | Patient bar, the three panes, status strip |
+| Philips Affiniti 70 · system | 11 | The cart — ports, ECG socket, cable hooks, brake |
+
+**Two extra quiz modes** come with them. *Do the job* describes a situation —
+"the near field is washed out but the apex is too dark" — and you click the
+control that fixes it. *Other machine* highlights a control and asks for its
+counterpart on the other manufacturer's console, which is what makes moving
+between a GE and a Philips room survivable.
+
+**Three procedures** are drilled in order on the consoles themselves, under
+*Procedures* on the home screen: a full GE exam from registration to End Exam,
+a GE shutdown, and a full Philips exam. A wrong press names what you pressed
+and leaves you on the same step — in a procedure the point is to end up having
+done the right thing, not to have had a fair attempt at it. What gets recorded
+is how many wrong presses a run took, so a clean run is something to work
+towards.
+
+Steps that are **local convention** rather than machine behaviour — which
+preset a department uses, how many beats a stored loop runs — are flagged as
+such during the drill and listed again at the end. Check those against your own
+protocol; they do not transfer between sites.
+
+### Drawing a console
+
+The consoles are **not traced from photographs**. Manufacturer imagery is
+copyrighted, and a traced photo gives you hand-approximated hit boxes over
+pixels. Instead each console is *built* from geometry in
+`src/data/machines/`, using the helpers in `shapes.ts`:
+
+```ts
+const FREEZE = { x: 828, y: 556, w: 86, h: 40 };
+// ...artwork and hit region both come from the same numbers
+{ d: rrect(FREEZE.x, FREEZE.y, FREEZE.w, FREEZE.h, 10), fill: 'var(--machine-key-live)' }
+```
+
+Two things fall out of that: a key's artwork and its hit region can never drift
+apart, and the bundle carries the numbers rather than thousands of characters
+of path data per console. Adding a console means one new file and one line in
+`src/data/machines/index.ts`.
+
 ## Artwork and licensing
 
 The illustrations are by **Patrick J. Lynch** and **C. Carl Jaffe, MD** (Yale),
@@ -31,12 +84,25 @@ and roughly forty pathology plates. Adding one is the workflow below.
 The artwork is the visible layer. Hit regions are separate, invisible paths
 derived from the illustration's own geometry with boolean operations, so a
 highlighted structure lines up with the drawing exactly instead of being a
-hand-traced approximation.
+hand-traced approximation. Highlighting outlines that exact boundary in the
+answer's own colour — green for right, red for wrong — rather than washing it
+in a neutral tint, so on a crowded console you can see precisely which key is
+being talked about.
 
-**Two quiz modes.** *Find it* gives a name and you click the structure; *Name
+**Labels are callouts**, the way an anatomical atlas sets them: the name sits
+in a gutter clear of the drawing and an arrow points to the structure. Each
+name is measured, wrapped, and stacked down whichever side of the frame its
+structure is nearest, with the columns rebalanced if one side fills up — so
+nothing overlaps even with twenty-six controls named at once. Screens that show
+labels reserve the gutters up front, so the drawing does not resize under you
+the moment an answer appears.
+
+**Four quiz modes.** *Find it* gives a name and you click the structure; *Name
 it* highlights a structure and you pick from four options. Distractors are not
 random — each structure lists what it actually gets confused with, so the
 moderator band comes up against the papillary muscles rather than the aorta.
+The console views add *Do the job* and *Other machine*; a mode only appears on
+a view whose data can actually support it, so the echo views still offer two.
 
 **What it remembers**, in `localStorage`, per structure and per view:
 
@@ -48,6 +114,14 @@ moderator band comes up against the papillary muscles rather than the aorta.
 - The results screen offers to drill only the ones you missed.
 
 "Reset everything" on the home screen clears it.
+
+## The home screen
+
+Sections fold. Each console gets its own band, the illustrated views get one,
+and the procedures get one. The imported scans are last and start folded away —
+there can be hundreds of them and they are near-identical cards, so left open
+they bury everything else. Opening one gives a denser grid than the rest of the
+page uses, for the same reason.
 
 ## Running it
 
