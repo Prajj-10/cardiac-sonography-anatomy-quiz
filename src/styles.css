@@ -176,6 +176,146 @@ button { font: inherit; color: inherit; cursor: pointer; }
   gap: 12px;
 }
 
+/* ---------- echo view card ---------- */
+
+.echocard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.echocard dt {
+  color: var(--text-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding-top: 2px;
+}
+.echocard dd { margin: 0; color: var(--text); }
+
+/* ---------- 3D heart ---------- */
+
+/* minmax(0, …): a plain 1fr will not shrink below the canvas's own width,
+   so the canvas — sized from its column — could never shrink either, and
+   turning a phone from landscape to portrait left the heart cut off.
+   Doubled class so it outranks the generic .quiz grid declared further down. */
+.quiz.heart3d-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 820px) { .quiz.heart3d-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.heart3d-canvas { position: relative; overflow: hidden; border-radius: 8px; }
+.heart3d-canvas canvas { display: block; touch-action: none; cursor: grab; }
+.heart3d-canvas canvas:active { cursor: grabbing; }
+
+/* Floating name, pinned to the picked point. Its origin is the point itself,
+   so the dot lands on the structure and the name sits just beside it. */
+.heart-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  padding-left: 14px;
+  margin-top: -9px;
+  display: none;
+  text-shadow: 0 0 4px var(--stage-bg), 0 0 8px var(--stage-bg);
+}
+.heart-tag::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd27a;
+  box-shadow: 0 0 0 2px var(--stage-bg);
+}
+
+.heart3d-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+  font-size: 14px;
+}
+
+.heart3d-hint { font-size: 12px; color: var(--text-faint); padding: 8px 4px 0; }
+
+.heart3d-controls .section-title { margin: 16px 0 8px; }
+.heart3d-controls .chip { padding: 5px 11px; font-size: 12.5px; }
+
+.heart3d-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin: 10px 0 8px;
+}
+.heart3d-slider input { flex: 1; accent-color: var(--accent); }
+
+.heart3d-select {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.heart3d-modehint { font-size: 12.5px; line-height: 1.5; color: var(--text-faint); margin-top: 8px; }
+
+/* The route so far in the blood-flow drill. */
+.flowtrail { margin: 0; padding-left: 22px; font-size: 13.5px; line-height: 1.75; color: var(--text-dim); }
+.flowtrail li::marker { color: var(--text-faint); }
+.flowtrail li.next { color: var(--accent); font-weight: 600; }
+
+.heart3d-layout .side > .iconbtn { width: 100%; }
+
+.missedlist { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--text); }
+
+.card.heart-card .thumb img { height: 96px; width: auto; object-fit: contain; }
+
+/* ---------- diagram zoom ---------- */
+
+.zoomwrap { position: relative; }
+
+/* In a row of their own under the drawing rather than floating over it:
+   callout labels can sit in any corner, and a button parked on top of one
+   hides the name you are trying to read. */
+.zoomctl {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 4px 0;
+}
+
+.zoomctl button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  /* The drawing scrolls under these, so they need to stay legible over it. */
+  opacity: 0.9;
+}
+.zoomctl button:hover:not(:disabled) { color: var(--text); border-color: var(--text-faint); }
+.zoomctl button:disabled { opacity: 0.35; cursor: default; }
+.zoomctl button.reset { width: auto; padding: 0 10px; font-size: 12px; }
+
 /* ---------- home sections ---------- */
 
 .homesection { margin-bottom: 26px; }
@@ -324,12 +464,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 820px) {
   .quiz { grid-template-columns: 1fr; }
 
-  /* Callout gutters make the frame much wider than it is tall, and squeezing
-     that into a phone's width leaves the labels too small to read. Give the
-     drawing a floor and let the stage scroll sideways instead — the page
-     itself still never scrolls horizontally. */
-  .stage { overflow-x: auto; overscroll-behavior-x: contain; }
-  .stage .diagram { min-width: 680px; }
+  /* The drawing fits the screen and pinch-zoom handles detail. An earlier
+     version gave it a minimum width and scrolled the stage sideways, which
+     showed only a third of the diagram at a time and pushed the zoom controls
+     off the edge — being able to magnify any part on demand beats being
+     permanently zoomed into one corner of it. */
+  .zoomctl button { width: 36px; height: 36px; }
 }
 
 .stage {

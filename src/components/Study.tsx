@@ -3,6 +3,7 @@ import type { Diagram, Region } from '../types';
 import { GROUP_LABELS } from '../types';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
+import { EchoCard } from './EchoCard';
 
 export function Study({ diagram }: { diagram: Diagram }) {
   const [selected, setSelected] = useState<Region | null>(null);
@@ -27,6 +28,7 @@ export function Study({ diagram }: { diagram: Diagram }) {
           states={states}
           labelled={labelled}
           labelSpace
+          zoomable
           interactive
           onPick={(id) => setSelected(diagram.regions.find((r) => r.id === id) ?? null)}
         />
@@ -52,6 +54,7 @@ export function Study({ diagram }: { diagram: Diagram }) {
             </>
           ) : (
             <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-dim)' }}>
+              {diagram.echo && <EchoCard echo={diagram.echo} />}
               {diagram.orientation}
               <div style={{ marginTop: 12, color: 'var(--text-faint)' }}>
                 Tap any structure to name it and read why it matters.

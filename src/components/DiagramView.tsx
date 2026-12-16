@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Diagram } from '../types';
 
 export type RegionState = 'idle' | 'correct' | 'wrong' | 'target' | 'muted';
@@ -13,6 +13,15 @@ interface Props {
   onPick?: (regionId: string) => void;
   /** Called with null when the click lands on no region at all. */
   interactive?: boolean;
+  /** Allow pinching, dragging and the zoom buttons. Structures on an echo
+   *  plate are small, and on a phone several of them are smaller than a
+   *  fingertip — without this they cannot reliably be tapped at all. */
+  zoomable?: boolean;
+  /** Hide the lettering printed on the artwork — key legends, screen text.
+   *  A console has its own names written on it, which hands you the answer
+   *  when the question is "find the Freeze key". Screens that ask you to point
+   *  at something should turn these off while the question is open. */
+  hideArtLabels?: boolean;
   /** Reserve the side gutters that callout labels live in, even before any
    *  label is showing. Screens that will label something should set this, so
    *  the artwork does not resize underneath the reader the moment a label
@@ -63,6 +72,8 @@ export function DiagramView({
   onPick,
   interactive,
   labelSpace,
+  hideArtLabels,
+  zoomable,
 }: Props) {
   const uid = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -263,6 +274,155 @@ export function DiagramView({
     ].join(' ');
   }, [showCallouts, diagram.viewBox, content, gutters, layout, size]);
 
+  // ------------------------------------------------------------ zoom & pan
+  //
+  // Held as a scale plus a centre expressed as a *fraction* of the frame
+  // rather than absolute coordinates, so that when the frame itself changes —
+  // a callout appearing widens it — the view stays pointed at the same place
+  // instead of jumping.
+  const base = useMemo(() => parseViewBox(viewBox), [viewBox]);
+  const [zoom, setZoom] = useState({ s: 1, cx: 0.5, cy: 0.5 });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinchDist = useRef(0);
+  const travelled = useRef(0);
+  const suppressClick = useRef(false);
+
+  // Reset the view when the diagram changes. Adjusting during render rather
+  // than in an effect — React re-renders immediately without painting the
+  // stale zoom, where an effect would flash the old view first.
+  const [zoomedDiagram, setZoomedDiagram] = useState(diagram.id);
+  if (zoomedDiagram !== diagram.id) {
+    setZoomedDiagram(diagram.id);
+    setZoom({ s: 1, cx: 0.5, cy: 0.5 });
+  }
+
+  const clampZoom = useCallback((z: { s: number; cx: number; cy: number }) => {
+    const s = Math.min(6, Math.max(1, z.s));
+    // Half the visible width, as a fraction — keeps the window inside the frame.
+    const half = 0.5 / s;
+    return {
+      s,
+      cx: Math.min(1 - half, Math.max(half, z.cx)),
+      cy: Math.min(1 - half, Math.max(half, z.cy)),
+    };
+  }, []);
+
+  const port = useMemo(() => {
+    const z = clampZoom(zoom);
+    const w = base.w / z.s;
+    const h = base.h / z.s;
+    return { x: base.x + z.cx * base.w - w / 2, y: base.y + z.cy * base.h - h / 2, w, h };
+  }, [base, zoom, clampZoom]);
+
+  /** Zoom to a new scale, holding the given point of the frame still. */
+  const zoomTo = useCallback(
+    (next: number, fx?: number, fy?: number) => {
+      setZoom((z) => {
+        const c = clampZoom(z);
+        const s2 = Math.min(6, Math.max(1, next));
+        const ax = fx ?? c.cx;
+        const ay = fy ?? c.cy;
+        const k = c.s / s2;
+        return clampZoom({ s: s2, cx: ax - (ax - c.cx) * k, cy: ay - (ay - c.cy) * k });
+      });
+    },
+    [clampZoom],
+  );
+
+  /** Screen coordinates to a fraction of the frame. */
+  const clientToFrac = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = svgRef.current;
+      if (!el) return { fx: 0.5, fy: 0.5 };
+      const r = el.getBoundingClientRect();
+      const vx = port.x + ((clientX - r.left) / r.width) * port.w;
+      const vy = port.y + ((clientY - r.top) / r.height) * port.h;
+      return { fx: (vx - base.x) / base.w, fy: (vy - base.y) / base.h };
+    },
+    [port, base],
+  );
+
+  // Wheel has to be a native non-passive listener: React routes it through the
+  // root as passive, where preventDefault is ignored, and without it the page
+  // scrolls while you are trying to zoom.
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !zoomable) return;
+    const onWheel = (e: WheelEvent) => {
+      // A plain wheel still scrolls the page; only a deliberate ctrl/⌘ wheel
+      // (which is also what a trackpad pinch sends) zooms the drawing.
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const p = clientToFrac(e.clientX, e.clientY);
+      setZoom((z) => {
+        const c = clampZoom(z);
+        const s2 = Math.min(6, Math.max(1, c.s * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+        const k = c.s / s2;
+        return clampZoom({ s: s2, cx: p.fx - (p.fx - c.cx) * k, cy: p.fy - (p.fy - c.cy) * k });
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomable, clientToFrac, clampZoom]);
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!zoomable) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) travelled.current = 0;
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinchDist.current = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!zoomable) return;
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    const next = { x: e.clientX, y: e.clientY };
+    pointers.current.set(e.pointerId, next);
+    const el = svgRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    travelled.current += Math.hypot(next.x - prev.x, next.y - prev.y);
+
+    if (pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist.current > 0 && dist > 0) {
+        const mid = clientToFrac((a.x + b.x) / 2, (a.y + b.y) / 2);
+        zoomTo(zoom.s * (dist / pinchDist.current), mid.fx, mid.fy);
+      }
+      pinchDist.current = dist;
+      return;
+    }
+
+    // One finger only pans once there is something to pan around; at rest the
+    // gesture belongs to the page so the view still scrolls normally.
+    if (zoom.s > 1) {
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
+      setZoom((z) =>
+        clampZoom({ ...z, cx: z.cx - dx / (rect.width * z.s), cy: z.cy - dy / (rect.height * z.s) }),
+      );
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!zoomable) return;
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinchDist.current = 0;
+    // A drag that ends over a region must not count as picking it.
+    if (travelled.current > 8) {
+      suppressClick.current = true;
+      setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+    }
+  };
+
+  const zoomed = zoom.s > 1.001;
+
   // A region is a wash of colour over the artwork so the drawing underneath
   // still reads — but a wash alone leaves the exact boundary vague on a busy
   // console, so the outline is drawn in the state's own colour rather than a
@@ -277,15 +437,27 @@ export function DiagramView({
 
   const arrowId = `${uid}-arrow`;
 
-  return (
+  const svg = (
     <svg
       ref={svgRef}
       className="diagram"
-      viewBox={viewBox}
+      viewBox={zoomable ? `${port.x} ${port.y} ${port.w} ${port.h}` : viewBox}
       role="img"
       aria-label={`${diagram.name} — ${diagram.subtitle}`}
+      // At rest the page keeps vertical scrolling; once zoomed in, a drag
+      // belongs to the drawing instead.
+      style={zoomable ? { touchAction: zoomed ? 'none' : 'pan-y' } : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <defs>
+        {diagram.clip && (
+          <clipPath id={`${uid}-clip`}>
+            <path d={diagram.clip} />
+          </clipPath>
+        )}
         <marker
           id={arrowId}
           viewBox="0 0 10 10"
@@ -301,6 +473,7 @@ export function DiagramView({
       </defs>
 
       <g ref={contentRef}>
+        <g clipPath={diagram.clip ? `url(#${uid}-clip)` : undefined}>
         {diagram.image && (
           <image
             href={diagram.image.href}
@@ -354,10 +527,18 @@ export function DiagramView({
               strokeLinejoin="round"
               strokeOpacity={lit ? 0.95 : 0}
               style={{ transition: 'fill 0.18s, fill-opacity 0.18s, stroke-opacity 0.18s' }}
-              onClick={interactive && onPick ? () => onPick(region.id) : undefined}
+              onClick={
+                interactive && onPick
+                  ? () => {
+                      if (!suppressClick.current) onPick(region.id);
+                    }
+                  : undefined
+              }
             />
           );
         })}
+
+        </g>
 
         {diagram.overlay?.map((dec, i) => (
           <path
@@ -374,22 +555,23 @@ export function DiagramView({
         {/* Lettering that belongs to the drawing — key legends, screen text.
             Drawn above the regions so a highlighted key's colour wash passes
             under its legend rather than over it, and never hit-tested. */}
-        {diagram.artLabels?.map((label, i) => (
-          <text
-            key={`t${i}`}
-            className="artlabel"
-            x={label.x}
-            y={label.y}
-            fontSize={label.size ?? size}
-            fontWeight={label.weight ?? 500}
-            textAnchor={label.anchor ?? 'middle'}
-            letterSpacing={label.tracking}
-            fill={label.fill ?? 'var(--machine-ink)'}
-            pointerEvents="none"
-          >
-            {label.text}
-          </text>
-        ))}
+        {!hideArtLabels &&
+          diagram.artLabels?.map((label, i) => (
+            <text
+              key={`t${i}`}
+              className="artlabel"
+              x={label.x}
+              y={label.y}
+              fontSize={label.size ?? size}
+              fontWeight={label.weight ?? 500}
+              textAnchor={label.anchor ?? 'middle'}
+              letterSpacing={label.tracking}
+              fill={label.fill ?? 'var(--machine-ink)'}
+              pointerEvents="none"
+            >
+              {label.text}
+            </text>
+          ))}
       </g>
 
       {/* Callouts. The name sits in the gutter clear of the drawing, joined to
@@ -427,5 +609,26 @@ export function DiagramView({
         );
       })}
     </svg>
+  );
+
+  if (!zoomable) return svg;
+
+  return (
+    <div className="zoomwrap">
+      {svg}
+      <div className="zoomctl">
+        <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => zoomTo(zoom.s / 1.6)}>
+          −
+        </button>
+        <button type="button" aria-label="Zoom in" disabled={zoom.s >= 6} onClick={() => zoomTo(zoom.s * 1.6)}>
+          +
+        </button>
+        {zoomed && (
+          <button type="button" className="reset" onClick={() => setZoom({ s: 1, cx: 0.5, cy: 0.5 })}>
+            Reset
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

@@ -9,6 +9,8 @@ import { Credit } from './Credit';
 interface Props {
   diagram: Diagram;
   questions: Question[];
+  /** Blank the legends printed on the artwork while a question is open. */
+  hideLegends?: boolean;
   onStatsChange: (stats: Record<string, RegionStats>) => void;
   onFinish: (missed: string[], correctCount: number) => void;
   onQuit: () => void;
@@ -20,7 +22,7 @@ interface Answered {
   pickedId?: string;
 }
 
-export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Props) {
+export function Quiz({ diagram, questions, hideLegends, onStatsChange, onFinish, onQuit }: Props) {
   const [index, setIndex] = useState(0);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const [score, setScore] = useState(0);
@@ -95,6 +97,7 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
             )}
             {q.mode === 'function' && <>{q.region.task} <b>Which control?</b></>}
             {q.mode === 'name' && <>What is the highlighted structure?</>}
+            {q.mode === 'does' && <>What does the highlighted control <b>do</b>?</>}
             {q.mode === 'cross' && (
               <>
                 That is <b>{q.region.name}</b>. Which control does the same job on the{' '}
@@ -121,6 +124,8 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
             states={states}
             labelled={labelled}
             labelSpace
+            zoomable
+            hideArtLabels={hideLegends && !answered}
             interactive={isPointing && !answered}
             onPick={(id) => answer(id === answerId, id)}
           />
@@ -146,7 +151,7 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
                   disabled={!!answered}
                   onClick={() => answer(choice.id === answerId, choice.id)}
                 >
-                  {choice.name}
+                  {q.mode === 'does' ? choice.does : choice.name}
                 </button>
               );
             })}
@@ -195,6 +200,10 @@ export function Quiz({ diagram, questions, onStatsChange, onFinish, onQuit }: Pr
 /** How a wrong answer is named back. Key legends are proper names and take no
  *  article, anatomical structures do. */
 function wrongLabel(question: Question, diagram: Diagram, pickedId?: string) {
+  if (question.mode === 'does') {
+    const picked = question.choices?.find((c) => c.id === pickedId);
+    return picked ? `That is what ${picked.name} does.` : 'Not that one.';
+  }
   const name = pickedName(question, diagram, pickedId);
   if (!name) return 'That was the wrong spot.';
   const machine = question.mode === 'cross' || diagram.section === 'machine';

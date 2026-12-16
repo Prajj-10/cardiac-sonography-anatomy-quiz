@@ -27,7 +27,7 @@ function shuffle<T>(items: T[]): T[] {
 
 /** Lower score = more overdue. Unseen structures come first, then the ones
  *  she keeps missing, then whatever she has not touched in a while. */
-function priority(stat: RegionStats, now: number): number {
+export function priority(stat: RegionStats, now: number): number {
   if (stat.seen === 0) return -1000 + Math.random() * 10;
   const accuracy = stat.correct / stat.seen;
   const restMinutes = (now - stat.lastSeen) / 60000;
@@ -69,6 +69,7 @@ function modesFor(region: Region, wanted: QuizMode[]): QuizMode[] {
   const usable = wanted.filter((mode) => {
     if (mode === 'function') return !!region.task;
     if (mode === 'cross') return !!resolveEquivalent(region);
+    if (mode === 'does') return !!region.does;
     return true;
   });
   // A region that supports none of the chosen modes still deserves to come up,
@@ -121,9 +122,16 @@ export function buildQuiz({ diagram, groups, modes, length, stats, only }: Build
     questions.push({
       region,
       mode,
-      // Name questions need distractors drawn from the whole diagram, not just
-      // the groups she filtered to, or the answer becomes guessable.
-      choices: mode === 'name' ? buildChoices(region, diagram.regions) : undefined,
+      // Name and what-it-does questions need distractors drawn from the whole
+      // diagram, not just the groups she filtered to, or the answer becomes
+      // guessable. What-it-does can only offer regions that have a `does`
+      // line, or three of the four options would be blank.
+      choices:
+        mode === 'name'
+          ? buildChoices(region, diagram.regions)
+          : mode === 'does'
+            ? buildChoices(region, diagram.regions.filter((r) => r.does))
+            : undefined,
     });
   }
   return questions;

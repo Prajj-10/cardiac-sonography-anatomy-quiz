@@ -97,6 +97,7 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
             states={states}
             labelled={done ? [step.regionId] : []}
             labelSpace
+            zoomable
             interactive={!done}
             onPick={pick}
           />

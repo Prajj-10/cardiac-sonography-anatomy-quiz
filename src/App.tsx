@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import { homeSections, type HomeSection } from './data';
+import { ALL_HEART_UNIT_IDS, HEART_DIAGRAM_ID } from './data/heart3dQuiz';
 import { workflows } from './data/workflows';
 import type {
   Diagram,
@@ -18,14 +19,30 @@ import { Credit } from './components/Credit';
 import { Study } from './components/Study';
 import { Quiz } from './components/Quiz';
 import { Workflow } from './components/Workflow';
+import { EchoCard } from './components/EchoCard';
+
+// three.js and the model are several times the size of everything else, and
+// most sessions never open the 3D heart — so it is a separate chunk, fetched
+// only when that screen opens.
+const Heart3D = lazy(() => import('./components/Heart3D'));
 
 type Screen =
   | { kind: 'home' }
   | { kind: 'setup'; diagram: Diagram }
   | { kind: 'study'; diagram: Diagram }
-  | { kind: 'quiz'; diagram: Diagram; questions: Question[] }
-  | { kind: 'results'; diagram: Diagram; total: number; correct: number; missed: string[] }
+  | { kind: 'quiz'; diagram: Diagram; questions: Question[]; hideLegends: boolean }
+  | {
+      kind: 'results';
+      diagram: Diagram;
+      total: number;
+      correct: number;
+      missed: string[];
+      hideLegends: boolean;
+    }
   | { kind: 'workflow'; workflow: WorkflowData }
+  /** `quiz` is its own history entry, so Back ends a quiz rather than
+   *  leaving the heart. The viewer stays mounted across the two. */
+  | { kind: 'heart3d'; quiz?: boolean }
   | { kind: 'walkthrough-done'; workflow: WorkflowData; misses: number };
 
 /** Which modes a view can be asked in. Find and name work on anything with
@@ -36,24 +53,73 @@ const MODE_LABELS: Record<QuizMode, { label: string; blurb: string }> = {
   name: { label: 'Name it', blurb: 'It is highlighted, pick the name from four' },
   function: { label: 'Do the job', blurb: 'A job is described, click the control that does it' },
   cross: { label: 'Other machine', blurb: 'Pick the control that does the same job on the other make' },
+  does: { label: 'What it does', blurb: 'It is highlighted, pick what it actually does' },
 };
 
 function modesFor(diagram: Diagram): QuizMode[] {
   const modes: QuizMode[] = ['find', 'name'];
+  // A mode only appears where the data can actually support it: at least four
+  // regions need a `does` line before a four-option question can be built.
+  if (diagram.regions.filter((r) => r.does).length >= 4) modes.push('does');
   if (diagram.regions.some((r) => r.task)) modes.push('function');
   if (diagram.regions.some((r) => r.equivalent)) modes.push('cross');
   return modes;
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  // Screens are a stack, not a single value, so the browser's own Back button
+  // means something. Without this the app is one history entry: pressing Back
+  // mid-quiz on a phone leaves the site entirely instead of stepping back a
+  // screen, which is the behaviour every phone user expects.
+  const [stack, setStack] = useState<Screen[]>([{ kind: 'home' }]);
+  const screen = stack[stack.length - 1];
+  const depth = stack.length;
+
   const [stats, setStats] = useState<Record<string, RegionStats>>(() => loadStats());
   const [flowStats, setFlowStats] = useState<Record<string, WorkflowStats>>(() => loadWorkflowStats());
   // Bumped whenever a new set of questions starts, so the quiz remounts once
   // per run instead of holding the previous run's score.
   const [runId, setRunId] = useState(0);
 
-  const back = () => setScreen({ kind: 'home' });
+  // Tracks what the history already holds, so a pop triggered by the browser
+  // does not push another entry back on.
+  const historyDepth = useRef(1);
+
+  /** Go one screen deeper, adding a history entry to come back through. */
+  const push = useCallback((next: Screen) => {
+    setStack((s) => [...s, next]);
+    historyDepth.current += 1;
+    window.history.pushState({ depth: historyDepth.current }, '');
+  }, []);
+
+  /** Replace the current screen without deepening the stack — the quiz giving
+   *  way to its own results is the same step of the journey, not a new one. */
+  const replace = useCallback((next: Screen) => {
+    setStack((s) => [...s.slice(0, -1), next]);
+  }, []);
+
+  /** Back one screen. Defers to the browser so its history stays in step. */
+  const back = useCallback(() => {
+    if (historyDepth.current > 1) window.history.back();
+    else setStack([{ kind: 'home' }]);
+  }, []);
+
+  /** All the way out to the home screen. */
+  const home = useCallback(() => {
+    const steps = historyDepth.current - 1;
+    if (steps > 0) window.history.go(-steps);
+    else setStack([{ kind: 'home' }]);
+  }, []);
+
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const to = (e.state as { depth?: number } | null)?.depth ?? 1;
+      historyDepth.current = to;
+      setStack((s) => (to >= s.length ? s : s.slice(0, to)));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   return (
     <div className="app">
@@ -66,11 +132,19 @@ export default function App() {
           {screen.kind !== 'home' && 'workflow' in screen && (
             <span className="sub">· {screen.workflow.name}</span>
           )}
+          {screen.kind === 'heart3d' && <span className="sub">· 3D heart{screen.quiz ? ' quiz' : ''}</span>}
         </h1>
-        {screen.kind !== 'home' && (
-          <button className="iconbtn" onClick={back}>
-            All views
-          </button>
+        {depth > 1 && (
+          <>
+            <button className="iconbtn" onClick={back}>
+              Back
+            </button>
+            {depth > 2 && (
+              <button className="iconbtn" onClick={home}>
+                All views
+              </button>
+            )}
+          </>
         )}
       </header>
 
@@ -78,8 +152,9 @@ export default function App() {
         <Home
           stats={stats}
           flowStats={flowStats}
-          onPick={(diagram) => setScreen({ kind: 'setup', diagram })}
-          onWalkthrough={(workflow) => setScreen({ kind: 'workflow', workflow })}
+          onPick={(diagram) => push({ kind: 'setup', diagram })}
+          onWalkthrough={(workflow) => push({ kind: 'workflow', workflow })}
+          onHeart={() => push({ kind: 'heart3d' })}
           onReset={() => {
             resetProgress();
             setStats({});
@@ -92,29 +167,43 @@ export default function App() {
         <Setup
           diagram={screen.diagram}
           stats={stats}
-          onStudy={() => setScreen({ kind: 'study', diagram: screen.diagram })}
-          onStart={(questions) => {
+          onStudy={() => push({ kind: 'study', diagram: screen.diagram })}
+          onStart={(questions, hideLegends) => {
             setRunId((n) => n + 1);
-            setScreen({ kind: 'quiz', diagram: screen.diagram, questions });
+            push({ kind: 'quiz', diagram: screen.diagram, questions, hideLegends });
           }}
         />
       )}
 
       {screen.kind === 'study' && <Study diagram={screen.diagram} />}
 
+      {screen.kind === 'heart3d' && (
+        <Suspense fallback={<div className="panel">Loading the 3D heart…</div>}>
+          <Heart3D
+            quiz={!!screen.quiz}
+            onStartQuiz={() => push({ kind: 'heart3d', quiz: true })}
+            onEndQuiz={back}
+            onStatsChange={setStats}
+            onFlowStatsChange={setFlowStats}
+          />
+        </Suspense>
+      )}
+
       {screen.kind === 'quiz' && (
         <Quiz
           key={runId}
           diagram={screen.diagram}
           questions={screen.questions}
+          hideLegends={screen.hideLegends}
           onStatsChange={setStats}
           onFinish={(missed, correct) =>
-            setScreen({
+            replace({
               kind: 'results',
               diagram: screen.diagram,
               total: screen.questions.length,
               correct,
               missed,
+              hideLegends: screen.hideLegends,
             })
           }
           onQuit={back}
@@ -126,9 +215,7 @@ export default function App() {
           key={screen.workflow.id}
           workflow={screen.workflow}
           onStatsChange={setFlowStats}
-          onDone={(misses) =>
-            setScreen({ kind: 'walkthrough-done', workflow: screen.workflow, misses })
-          }
+          onDone={(misses) => replace({ kind: 'walkthrough-done', workflow: screen.workflow, misses })}
           onQuit={back}
         />
       )}
@@ -138,8 +225,8 @@ export default function App() {
           workflow={screen.workflow}
           misses={screen.misses}
           stats={flowStats}
-          onAgain={() => setScreen({ kind: 'workflow', workflow: screen.workflow })}
-          onHome={back}
+          onAgain={() => replace({ kind: 'workflow', workflow: screen.workflow })}
+          onHome={home}
         />
       )}
 
@@ -160,10 +247,15 @@ export default function App() {
               only: screen.missed,
             });
             setRunId((n) => n + 1);
-            setScreen({ kind: 'quiz', diagram: screen.diagram, questions });
+            replace({
+              kind: 'quiz',
+              diagram: screen.diagram,
+              questions,
+              hideLegends: screen.hideLegends,
+            });
           }}
-          onAgain={() => setScreen({ kind: 'setup', diagram: screen.diagram })}
-          onHome={back}
+          onAgain={() => replace({ kind: 'setup', diagram: screen.diagram })}
+          onHome={home}
         />
       )}
     </div>
@@ -173,6 +265,9 @@ export default function App() {
 /** A foldable band of the home screen. Sections that start closed keep the
  *  page short — the imported scans run to dozens of near-identical cards and
  *  would otherwise bury every other section under them. */
+/** Echo anatomy bands — the illustrated plates and the views by window. */
+const isAnatomy = (s: HomeSection) => s.id === 'anatomy' || s.id.startsWith('echo-');
+
 function Section({
   title,
   blurb,
@@ -209,14 +304,17 @@ function Home({
   flowStats,
   onPick,
   onWalkthrough,
+  onHeart,
   onReset,
 }: {
   stats: Record<string, RegionStats>;
   flowStats: Record<string, WorkflowStats>;
   onPick: (d: Diagram) => void;
   onWalkthrough: (w: WorkflowData) => void;
+  onHeart: () => void;
   onReset: () => void;
 }) {
+  const heartMastery = masteryOf(stats, HEART_DIAGRAM_ID, ALL_HEART_UNIT_IDS);
   const renderSection = (section: HomeSection) => (
     <Section
       key={section.id}
@@ -256,8 +354,36 @@ function Home({
         -Prajj  
       </p>
 
+      {/* Anatomy first — the illustrated plates and the views by window — then
+          the 3D heart, which ties them together, then the machines. */}
       {homeSections
-        .filter((s) => s.placement !== 'tail')
+        .filter((s) => s.placement !== 'tail' && isAnatomy(s))
+        .map((section) => renderSection(section))}
+
+      <Section
+        title="3D heart"
+        blurb="A real heart, segmented structure by structure. Turn it, cut it open along the echo planes, tap anything to name it — then quiz yourself on it."
+        count="51 structures"
+      >
+        <div className="cards">
+          <button className="card heart-card" onClick={onHeart}>
+            <div className="thumb">
+              <img src="/models/heart-thumb.webp" alt="" loading="lazy" />
+            </div>
+            <div className="name">3D heart</div>
+            <div className="desc">Front and back, inside and out — chambers, valves, coronaries and great vessels</div>
+            <div className="meta">
+              {ALL_HEART_UNIT_IDS.length} questions · {Math.round(heartMastery * 100)}% solid
+            </div>
+            <div className="mastery">
+              <i style={{ width: `${heartMastery * 100}%` }} />
+            </div>
+          </button>
+        </div>
+      </Section>
+
+      {homeSections
+        .filter((s) => s.placement !== 'tail' && !isAnatomy(s))
         .map((section) => renderSection(section))}
 
       <Section
@@ -307,7 +433,7 @@ function Setup({
   diagram: Diagram;
   stats: Record<string, RegionStats>;
   onStudy: () => void;
-  onStart: (questions: Question[]) => void;
+  onStart: (questions: Question[], hideLegends: boolean) => void;
 }) {
   const available = useMemo(() => {
     const seen: RegionGroup[] = [];
@@ -320,6 +446,14 @@ function Setup({
   const [groups, setGroups] = useState<RegionGroup[]>(available);
   const [modes, setModes] = useState<QuizMode[]>(offered);
   const [length, setLength] = useState(12);
+  // Consoles carry their own key legends. Default to covering them, since a
+  // console that names its own keys answers half the questions for you — but
+  // leave it switchable, because reading the legends is how you learn them in
+  // the first place.
+  // Only consoles: an echo view's lettering is its orientation compass, which
+  // gives nothing away and is needed to read the image.
+  const hasLegends = diagram.section === 'machine' && (diagram.artLabels?.length ?? 0) > 0;
+  const [hideLegends, setHideLegends] = useState(true);
 
   const inScope = diagram.regions.filter((r) => groups.includes(r.group));
   const weakest = [...inScope]
@@ -340,6 +474,11 @@ function Setup({
       </div>
 
       <div className="side">
+        {diagram.echo && (
+          <div className="panel">
+            <EchoCard echo={diagram.echo} />
+          </div>
+        )}
         <div className="panel">
           <div className="section-title" style={{ marginTop: 0 }}>
             {diagram.section === 'machine'
@@ -374,6 +513,22 @@ function Setup({
             ))}
           </div>
 
+          {hasLegends && (
+            <>
+              <div className="section-title">Legends printed on the console</div>
+              <div className="chiprow">
+                <button
+                  className="chip"
+                  aria-pressed={hideLegends}
+                  onClick={() => setHideLegends((v) => !v)}
+                  title="A console names its own keys, which gives the answer away when the question is where something is"
+                >
+                  {hideLegends ? 'Covered while you answer' : 'Left visible'}
+                </button>
+              </div>
+            </>
+          )}
+
           <div className="section-title">How many questions?</div>
           <div className="chiprow">
             {[8, 12, 20, inScope.length].map((n, i) => (
@@ -400,7 +555,10 @@ function Setup({
           className="primary"
           disabled={groups.length === 0 || modes.length === 0}
           onClick={() =>
-            onStart(buildQuiz({ diagram, groups, modes, length: Math.max(1, length), stats }))
+            onStart(
+              buildQuiz({ diagram, groups, modes, length: Math.max(1, length), stats }),
+              hasLegends && hideLegends,
+            )
           }
         >
           Start · {Math.max(1, length)} questions

@@ -20,6 +20,11 @@ export interface Region {
   /** Structures that are easy to confuse with this one, by region id.
    *  Used to build genuinely hard multiple-choice distractors. */
   confusableWith?: string[];
+  /** What this control actually does, in one short line. Drives the
+   *  "what does it do" mode, where four of these are offered and one is
+   *  right — so it has to be specific enough that the other three are
+   *  genuinely wrong, not just differently worded. */
+  does?: string;
   /** A job to do, phrased the way it comes up mid-scan — "the near field is
    *  washed out and the apex is too dark". Function-mode asks this and expects
    *  the control to be clicked. Only regions that carry one can be asked it. */
@@ -95,6 +100,18 @@ export interface ArtLabel {
   tracking?: number;
 }
 
+/** How a view is obtained, as a worksheet records it. */
+export interface EchoMeta {
+  /** Acoustic window — where on the chest the probe sits. */
+  window: string;
+  /** Where exactly, and with the patient how. */
+  position: string;
+  /** Where the transducer's orientation marker points. */
+  marker: string;
+  /** How to get here from a neighbouring view, when that is the usual route. */
+  howTo?: string;
+}
+
 export interface Diagram {
   id: string;
   /** Short name for the diagram picker. */
@@ -123,6 +140,12 @@ export interface Diagram {
   machine?: string;
   /** Lettering drawn as part of the artwork — key legends, screen text. */
   artLabels?: ArtLabel[];
+  /** For echo views: the window, probe position and marker. */
+  echo?: EchoMeta;
+  /** Clip the artwork and regions to this outline — the sector of an echo
+   *  view, so anatomy that runs off the edge of the fan is cut there the way
+   *  it is on the machine. Overlay and lettering are not clipped. */
+  clip?: string;
   /** Drawn beneath the regions. */
   underlay?: Decoration[];
   /** Drawn above the regions (outlines, tick marks, sector mask). */
@@ -139,7 +162,9 @@ export type QuizMode =
   | 'function'
   /** A control is highlighted, pick the control on the other make that does
    *  the same job. Machine views only. */
-  | 'cross';
+  | 'cross'
+  /** A control is highlighted, pick what it does from four. Needs `does`. */
+  | 'does';
 
 export interface Attempt {
   diagramId: string;

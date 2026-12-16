@@ -15,6 +15,32 @@ keep missing.
 
 Optionally, real echocardiograms — see [Adding real scans](#adding-real-scans).
 
+## The standard views, window by window
+
+Seventeen more views follow a standard transthoracic study, one band per
+acoustic window. They are drawn the way they appear on the machine — a sector,
+blood black, myocardium mid-grey, valves bright — rather than as illustrations,
+so what you learn transfers to a real screen.
+
+| Window | Views |
+| --- | --- |
+| Parasternal | PLAX · RV inflow · RV outflow · PSAX at the bifurcation, aortic valve, mitral valve, papillary muscles and apex |
+| Apical | A4C · A5C · A3C · A2C · apical long axis |
+| Subcostal | Subcostal 4C · IVC · SAX at the aortic valve · SAX at the mitral valve |
+
+Each one carries what the worksheet header would: the **window**, where the
+**probe** sits, which way the **marker** points, and which view you rotate or
+tilt from to get there. That card sits above the notes in Study and in Setup.
+Every view also has an orientation compass in the corner, because a structure's
+position on screen only means something once you know which way up the image
+is — A3C and the apical long axis are the same plane, drawn mirrored, because
+the marker points the opposite way.
+
+The wall names follow the AHA 17-segment model, so the same wall keeps its name
+from one view to the next: the septum in A4C is the *inferior* septum, in A3C
+the *anterior* septum, and the PSAX ring at the mitral, papillary and apical
+levels uses the same six labels throughout.
+
 ## The machines
 
 Knowing the anatomy is half of it; the other half is being able to drive the
@@ -31,11 +57,18 @@ machine it appears on. Eight console views, drawn as original vector schematics:
 | Philips Affiniti 70 · image display | 5 | Patient bar, the three panes, status strip |
 | Philips Affiniti 70 · system | 11 | The cart — ports, ECG socket, cable hooks, brake |
 
-**Two extra quiz modes** come with them. *Do the job* describes a situation —
-"the near field is washed out but the apex is too dark" — and you click the
-control that fixes it. *Other machine* highlights a control and asks for its
-counterpart on the other manufacturer's console, which is what makes moving
-between a GE and a Philips room survivable.
+**Three extra quiz modes** come with them. *What it does* highlights a control
+and offers four functions, one of them right. *Do the job* describes a
+situation — "the near field is washed out but the apex is too dark" — and you
+click the control that fixes it. *Other machine* highlights a control and asks
+for its counterpart on the other manufacturer's console, which is what makes
+moving between a GE and a Philips room survivable.
+
+A console has its own key legends printed on it, which hands you the answer
+when the question is *where* something is. Setup offers to **cover the legends
+while you answer**, restoring them the moment you commit — by then they teach
+rather than give the game away. It is on by default and switchable, because
+reading the legends is how you learn them in the first place.
 
 **Three procedures** are drilled in order on the consoles themselves, under
 *Procedures* on the home screen: a full GE exam from registration to End Exam,
@@ -68,11 +101,104 @@ apart, and the bundle carries the numbers rather than thousands of characters
 of path data per console. Adding a console means one new file and one line in
 `src/data/machines/index.ts`.
 
+## The 3D heart
+
+A rotatable heart, built from open anatomical meshes, under its own card on the
+home screen. Drag to turn it, scroll or pinch to zoom, tap a structure to name
+it and read why it matters.
+
+- **Views**: front and back (matching the two textbook figures), left side,
+  right side, from the apex, and from above.
+- **Cuts** through the heart along the planes the echo views image — **PSAX**
+  (with a slider from the aortic valve down to the apex), **PLAX** and **A4C** —
+  so you can see the 3D structure a 2D view is a slice of. *Cut toward me*
+  slices away whatever faces you, at any angle.
+- **Walls** can be made see-through to show the valves, papillary muscles and
+  moderator band inside, and the **blood pools** can be shown as casts of the
+  chambers.
+- Groups (chambers, valves, papillary muscles, coronaries, great vessels…) can
+  be shown or hidden, and **Find a structure** jumps to any named part.
+
+Tapping the ventricular wall highlights and names the AHA segment under your
+finger, so the 3D wall and the 2D wall labels use the same names.
+
+### Quizzing on it
+
+*Test yourself*, on the heart screen, sets up a quiz on the model itself — its
+own history entry, so Back ends it rather than leaving the heart.
+
+- **Find it** names a structure; turn the heart, cut it or see through the
+  walls, and tap it. A wrong tap is named and shown in violet, the answer in
+  green.
+- **Name it** turns the heart to face a highlighted structure and offers four
+  names. Distractors come from the same family first — the other two pulmonic
+  cusps before anything else. Something deep inside is shown **x-ray**: the
+  rest of the heart fades to a ghost and the camera closes in on it.
+- **Which slice?** cuts the heart along PLAX, A4C or one of the four PSAX
+  levels and asks which view it is. The cut controls are hidden while it is
+  asked.
+- **Blood supply** lights a wall segment and asks which coronary artery
+  usually supplies it. The anterolateral wall is left out on purpose: it is
+  shared between the LAD's diagonals and the circumflex.
+
+Questions can be limited to chambers and walls, valves, great vessels, or the
+coronary circulation. Progress is kept the same way as on the 2D views —
+overdue things first, two right in a row makes one solid — and the home card
+shows how much of the heart is.
+
+**Trace the blood flow** is a drill: fourteen taps from the venae cavae to the
+aortic arch, each step asked without naming its answer ("which valve does it
+cross next?"). Wrong taps are counted and the best run is kept, like the
+console procedures.
+
+A tap counts what is *visible* under the finger. Through turned-down walls
+that can be several things, and any of them is a fair answer; the one named
+back is whichever the eye sees most of. If nothing solid is exactly under the
+tap — a leaflet seen edge-on — it looks a fingertip around it.
+
+Three.js is loaded only when this screen is opened; the rest of the site does
+not pay for it.
+
+### Rebuilding the model
+
+`public/models/heart.glb` (0.5 MB) is generated, and checked in so the site
+builds without network access. To rebuild it:
+
+```bash
+npm run build:heart
+```
+
+That downloads the 125 source meshes from BodyParts3D by byte range into
+`.bp3d-cache/` (about 2.6 MB, cached after the first run), or reads them from a
+folder with `--from DIR`. Two parts have no mesh in BodyParts3D and are
+**derived**:
+
+- **Ventricular myocardium.** BodyParts3D models the cavities, not the wall
+  around them. The script voxelizes the cavities, grows a wall outward by
+  distance transform, calibrates its thickness against where the real coronary
+  arteries lie on its surface (LV ≈ 8 mm, RV ≈ 3 mm), and labels each point of
+  it with its AHA segment.
+- **Ligamentum arteriosum**, as a short cord from the pulmonary trunk to the
+  aortic arch.
+
+It checks its own output and stops rather than writing a wrong model — for
+instance if the posteromedial papillary muscle does not land in the inferior
+half of the short-axis ring.
+
 ## Artwork and licensing
 
 The illustrations are by **Patrick J. Lynch** and **C. Carl Jaffe, MD** (Yale),
 used under **[CC BY 2.5](https://creativecommons.org/licenses/by/2.5/)**. The
 credit line under each diagram is part of that licence — leave it in place.
+
+The 3D heart is built from **BodyParts3D, © The Database Center for Life
+Science**, licensed under
+**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. The ventricular
+myocardium and ligamentum arteriosum are derived from it for this app. The
+credit shows under the viewer.
+
+The window-by-window echo views and the consoles are original vector drawings
+made for this app.
 
 Around a hundred more cardiac plates from the same collection sit in
 [Category:Medical illustrations by Patrick Lynch](https://commons.wikimedia.org/wiki/Category:Medical_illustrations_by_Patrick_Lynch)
@@ -97,12 +223,22 @@ nothing overlaps even with twenty-six controls named at once. Screens that show
 labels reserve the gutters up front, so the drawing does not resize under you
 the moment an answer appears.
 
-**Four quiz modes.** *Find it* gives a name and you click the structure; *Name
+**Five quiz modes.** *Find it* gives a name and you click the structure; *Name
 it* highlights a structure and you pick from four options. Distractors are not
 random — each structure lists what it actually gets confused with, so the
 moderator band comes up against the papillary muscles rather than the aorta.
-The console views add *Do the job* and *Other machine*; a mode only appears on
-a view whose data can actually support it, so the echo views still offer two.
+The console views add *What it does*, *Do the job* and *Other machine*; a mode
+only appears on a view whose data can actually support it, so the echo views
+still offer two.
+
+**Every diagram zooms.** Pinch, drag, or use the buttons — up to six times, and
+the callouts scale with it. Several structures on an echo plate are smaller
+than a fingertip on a phone, so this is what makes them reliably tappable. A
+drag that crosses a structure pans rather than answering.
+
+**The browser's Back button works.** Screens are a stack with real history
+entries behind them, so Back steps quiz → setup → home instead of leaving the
+site, which is what every phone user expects it to do.
 
 **What it remembers**, in `localStorage`, per structure and per view:
 
@@ -203,6 +339,25 @@ Regions are hit-tested in declaration order, last one wins, so small structures
 sitting inside larger ones must be declared after them. Labels place themselves
 at the point furthest inside each shape, so `label` only needs setting when you
 want the text outside the structure.
+
+### Drawing an echo view
+
+The window-by-window views are not cut from artwork; they are built from shape
+helpers in `src/data/echo/`. `geom.ts` holds the sector and the primitives —
+smooth closed curves, bands of a given width along a line, rings and ring
+segments — and `build.ts` turns a list of parts into a `Diagram`. Each part is
+both the artwork and the hit region, painted in a fixed echo tone:
+
+```ts
+{ id: 'ias', name: 'Interatrial septum', group: 'septum', tone: 'muscle',
+  note: N.ias, confusableWith: ['inf-ivs'],
+  d: band([[320, 358], [312, 420], [306, 462]], 8) },
+```
+
+Notes shared between views live in `notes.ts`, and pieces that recur —
+the aortic valve's three cusps, the six-segment LV ring, the RV crescent — are
+in `shared.ts`, with a turn angle for views that show them rotated. A view file
+exports its list; `src/data/index.ts` gives the window its band.
 
 ### Building a view from an illustration
 

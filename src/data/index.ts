@@ -4,6 +4,9 @@ import { fourChamber } from './fourChamber';
 import { plax } from './plax';
 import { psaxAortic } from './psaxAortic';
 import { machines } from './machines';
+import { parasternalViews } from './echo/parasternal';
+import { apicalViews } from './echo/apical';
+import { subcostalViews } from './echo/subcostal';
 
 export const illustrated: Diagram[] = [chestSection, fourChamber, plax, psaxAortic];
 
@@ -22,7 +25,30 @@ export const scans: Diagram[] = Object.keys(scanModules)
     !!value && typeof value === 'object' && 'regions' in value && 'viewBox' in value,
   );
 
-export const diagrams: Diagram[] = [...illustrated, ...scans, ...machines];
+/** Standard views by acoustic window, each drawn as a schematic echo with
+ *  its window, transducer marker and screen orientation. */
+export const echoWindows: { id: string; title: string; blurb: string; diagrams: Diagram[] }[] = [
+  {
+    id: 'echo-parasternal',
+    title: 'Parasternal window',
+    blurb: 'Long axis, the two RV views, and short axis from the great vessels down to the apex.',
+    diagrams: parasternalViews,
+  },
+  {
+    id: 'echo-apical',
+    title: 'Apical window',
+    blurb: 'Four, five, three and two chamber, and the apical long axis.',
+    diagrams: apicalViews,
+  },
+  {
+    id: 'echo-subcostal',
+    title: 'Subcostal window',
+    blurb: 'Through the liver: four chamber, IVC, and short axis at the aortic and mitral valves.',
+    diagrams: subcostalViews,
+  },
+];
+
+export const diagrams: Diagram[] = [...illustrated, ...echoWindows.flatMap((w) => w.diagrams), ...scans, ...machines];
 
 export { machines };
 
@@ -79,6 +105,7 @@ const allSections: HomeSection[] = [
     blurb: 'Illustrated views — the layout, before speckle and dropout get in the way.',
     diagrams: illustrated,
   },
+  ...echoWindows,
   ...byMachine(),
   {
     id: 'scans',
