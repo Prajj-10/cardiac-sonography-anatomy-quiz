@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AB%80%3C/text%3E%3C/svg%3E" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Practise cardiac anatomy on echo views, illustrated plates, real scans, a 3D heart and ultrasound consoles." />
+    <meta name="theme-color" content="#000000" />
     <title>Cardiac anatomy drill</title>
+    <script>
+      // Applied before the stylesheet paints, so the page never flashes the
+      // wrong theme. Mirrors src/theme.ts.
+      (function () {
+        try {
+          var pref = localStorage.getItem('cardiac-anatomy-quiz.theme') || 'system';
+          var dark = pref === 'dark' || (pref === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

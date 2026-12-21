@@ -4,6 +4,8 @@ import { diagramById } from '../data';
 import { recordWorkflowRun } from '../storage';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
+import { CautionNote, ContinueButton, Feedback, Prompt, SessionBar, useSessionKeys, type Outcome } from './session';
+import { Eye } from 'lucide-react';
 
 interface Props {
   workflow: WorkflowData;
@@ -26,6 +28,9 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
   const [done, setDone] = useState(false);
   const [wrongId, setWrongId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
+  // Whether each finished step was done without a wrong press.
+  const [cleanSteps, setCleanSteps] = useState<boolean[]>([]);
+  const [stepMissed, setStepMissed] = useState(false);
 
   const step = workflow.steps[index];
   const diagram = diagramById(step.diagramId);
@@ -38,10 +43,12 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
     return s;
   }, [step, done, wrongId, revealed]);
 
+  useSessionKeys({ onNext: () => done && advance(), onEnd: onQuit });
+
   if (!diagram) {
     return (
-      <div className="panel">
-        This procedure refers to a view that is not loaded ({step.diagramId}).
+      <div className="page narrow">
+        <div className="card">This procedure refers to a view that is not available ({step.diagramId}).</div>
       </div>
     );
   }
@@ -51,13 +58,15 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
     if (regionId === step.regionId) {
       setWrongId(null);
       setDone(true);
+      setCleanSteps((c) => [...c, !stepMissed && !revealed]);
       return;
     }
     setWrongId(regionId);
+    setStepMissed(true);
     setMisses((m) => m + 1);
   };
 
-  const advance = () => {
+  function advance() {
     if (index + 1 >= workflow.steps.length) {
       onStatsChange(recordWorkflowRun(workflow.id, misses));
       onDone(misses);
@@ -67,84 +76,79 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
     setDone(false);
     setWrongId(null);
     setRevealed(false);
-  };
+    setStepMissed(false);
+  }
 
   const wrongName = wrongId ? diagram.regions.find((r) => r.id === wrongId)?.name : undefined;
   // Key legends are proper names and take no article; anatomy does.
   const article = diagram.section === 'machine' ? '' : 'the ';
   const isLast = index + 1 >= workflow.steps.length;
 
-  return (
-    <div className="quiz">
-      <div>
-        <div className="prompt-wrap">
-          <p className="prompt">{step.prompt}</p>
-          <div className="scorebar">
-            <span>
-              Step <b>{index + 1}</b> / {workflow.steps.length}
-            </span>
-            <span className="progress">
-              <i style={{ width: `${((index + (done ? 1 : 0)) / workflow.steps.length) * 100}%` }} />
-            </span>
-            <span>{misses === 0 ? 'clean so far' : `${misses} wrong`}</span>
-          </div>
-        </div>
+  const outcomes: Outcome[] = workflow.steps.map((_, i) => (i < cleanSteps.length ? (cleanSteps[i] ? 'ok' : 'no') : null));
+  const answerName = diagram.regions.find((r) => r.id === step.regionId)?.name;
 
-        <div className="stage">
-          <div className="stagetag">{diagram.name}</div>
-          <DiagramView
-            diagram={diagram}
-            states={states}
-            labelled={done ? [step.regionId] : []}
-            labelSpace
-            zoomable
-            interactive={!done}
-            onPick={pick}
-          />
+  return (
+    <div className="session">
+      <SessionBar
+        outcomes={outcomes}
+        current={index}
+        total={workflow.steps.length}
+        onEnd={onQuit}
+        endLabel="Leave procedure"
+        counterLabel={`Step ${index + 1} / ${workflow.steps.length}`}
+      />
+      <div className="session-body">
+        <div className="session-stage">
+          <div className="stage">
+            <div className="stagetag">{diagram.name}</div>
+            <DiagramView
+              diagram={diagram}
+              states={states}
+              labelled={done ? [step.regionId] : []}
+              labelSpace
+              zoomable
+              interactive={!done}
+              onPick={pick}
+            />
+          </div>
           <Credit diagram={diagram} />
         </div>
-      </div>
 
-      <div className="side">
-        {done ? (
-          <>
-            <div className="feedback ok">
-              <span className="verdict">
-                {workflow.steps[index].regionId && diagram.regions.find((r) => r.id === step.regionId)?.name}
-              </span>
-              <span className="note">{step.result}</span>
-            </div>
-            {step.convention && (
-              <div className="convention">
-                <b>Local convention.</b> This step is how a department chooses to work, not how the
-                machine behaves. Check it against your own protocol rather than carrying this value
-                to another site.
-              </div>
-            )}
-            <button className="primary" onClick={advance} autoFocus>
-              {isLast ? 'Finish' : 'Next step'}
-            </button>
-          </>
-        ) : (
-          <>
-            {wrongId && (
-              <div className="feedback no">
-                <span className="verdict">
-                  {wrongName ? `That is ${article}${wrongName}.` : 'Not that one.'}
-                </span>
-                <span className="note">Still on the same step — press the right control to move on.</span>
-              </div>
-            )}
-            <button className="iconbtn" onClick={() => setRevealed(true)} disabled={revealed}>
-              {revealed ? 'Highlighted on the console' : 'Show me which one'}
-            </button>
-            <div className="hintline">Click the control on the console.</div>
-          </>
-        )}
-
-        <button className="iconbtn" onClick={onQuit} style={{ marginTop: 'auto' }}>
-          Leave procedure
-        </button>
+        <div className="session-panel">
+          <Prompt meta={`${workflow.name} · ${misses === 0 ? 'No errors so far' : `${misses} incorrect press${misses === 1 ? '' : 'es'}`}`}>
+            {step.prompt}
+          </Prompt>
+          {done ? (
+            <>
+              <Feedback correct title={answerName ?? 'Correct'}>
+                <p>{step.result}</p>
+              </Feedback>
+              {step.convention && (
+                <CautionNote title="Local convention">
+                  This step reflects how a department chooses to work, not how the machine behaves. Check it against
+                  your own protocol.
+                </CautionNote>
+              )}
+              <ContinueButton last={isLast} label={isLast ? 'Finish' : 'Next step'} onClick={advance} />
+            </>
+          ) : (
+            <>
+              {wrongId && (
+                <Feedback correct={false}>
+                  <p>
+                    {wrongName ? `That is ${article}${wrongName} (in red).` : 'That is not a labelled control.'} Select the
+                    correct control to continue.
+                  </p>
+                </Feedback>
+              )}
+              <button className="btn btn-secondary btn-block" onClick={() => setRevealed(true)} disabled={revealed}>
+                <Eye aria-hidden="true" />
+                {revealed ? 'Outlined in amber on the console' : 'Show the control'}
+              </button>
+              <p className="faint small keyhint">Select the control on the console.<span className="keysonly"> Press Esc to leave.</span></p>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

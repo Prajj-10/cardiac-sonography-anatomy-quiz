@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { Check } from 'lucide-react';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -84,8 +85,8 @@ const PSAX_STOPS = [
  *  coronary marked red would not look marked at all. */
 const TONE_COLOURS: Record<Tone, string> = {
   target: '#ffc24d',
-  correct: '#3fd07f',
-  wrong: '#b45cff',
+  correct: '#7cecaa',
+  wrong: '#e5282b',
 };
 
 /** How far the walls are turned down when a quiz needs to show inside. */
@@ -160,6 +161,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
   const engineRef = useRef<Engine | null>(null);
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  // Share of the model downloaded, or null while its size is unknown.
+  const [loaded, setLoaded] = useState<number | null>(0);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [cut, setCut] = useState<CutMode>('none');
   // Slider: depth for long-axis and toward-me cuts (−1…1), level for PSAX (0…1).
@@ -170,6 +173,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
 
   const q = useHeartQuiz({
     active: quiz,
+    ready: status === 'ready',
+    progress: loaded,
     onStart: () => onStartQuiz?.(),
     onExit: () => onEndQuiz?.(),
     onStatsChange,
@@ -360,7 +365,11 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
         setStatus('ready');
         fit();
       },
-      undefined,
+      (e) => {
+        // A compressed response may not say its size; then the bar sweeps.
+        const share = e.total > 0 && Number.isFinite(e.total) ? Math.min(0.99, e.loaded / e.total) : null;
+        setLoaded((cur) => (share === null ? null : Math.max(cur ?? 0, Math.floor(share * 100) / 100)));
+      },
       () => setStatus('error'),
     );
 
@@ -533,6 +542,14 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
         ? { [keyOf(picked.id, picked.segment)]: 'target' }
         : {};
     const toneColour = (t: Tone) => new THREE.Color(TONE_COLOURS[t]);
+    // While an answer is shown, unlit parts go grey so a red artery is never
+    // read as a wrong answer.
+    const mute = !!directive?.muteRest;
+    const greyOf = (c: THREE.Color) => {
+      const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+      return new THREE.Color(l, l, l);
+    };
+    const restMyo = mute ? greyOf(myoColour) : myoColour;
     const hasLitSegment = Object.keys(lit).some((k) => k.startsWith('seg:'));
 
     for (const [id, mesh] of engine.meshes) {
@@ -551,15 +568,16 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
         const colour = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
         const bySeg = MYO_SEGMENTS.map((m) => {
           const t = lit[segKey(m.id)];
-          return t ? toneColour(t) : myoColour;
+          return t ? toneColour(t) : restMyo;
         });
         for (let i = 0; i < seg.count; i++) {
-          const c = bySeg[Math.round(seg.getX(i))] ?? myoColour;
+          const c = bySeg[Math.round(seg.getX(i))] ?? restMyo;
           colour.setXYZ(i, c.r, c.g, c.b);
         }
         colour.needsUpdate = true;
       } else {
-        material.color.copy(tone ? toneColour(tone) : (mesh.userData.base as THREE.Color));
+        const base = mesh.userData.base as THREE.Color;
+        material.color.copy(tone ? toneColour(tone) : mute ? greyOf(base) : base);
         material.emissive.set(tone ? TONE_COLOURS[tone] : '#000000');
         material.emissiveIntensity = tone ? 0.28 : 1;
       }
@@ -789,15 +807,27 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
   };
 
   return (
-    <div className="quiz heart3d-layout">
-      <div>
+    <div className="heart3d-layout">
+      <div className="heart3d-main">
         {quiz && q.prompt}
-        <div className="stage heart3d-stage">
-          <div className="heart3d-canvas" ref={hostRef}>
+        <div className="stage scan heart3d-stage">
+          <div className={`heart3d-canvas${status === 'ready' ? ' ready' : ''}`} ref={hostRef}>
             <div className="heart-tag" ref={tagRef} aria-hidden="true">
               {directive ? directive.tag?.text : info?.name}
             </div>
-            {status === 'loading' && <div className="heart3d-status">Loading the heart…</div>}
+            {status !== 'error' && (
+              <div className={`stage-skel${status === 'ready' ? ' out' : ''}`} aria-hidden={status === 'ready'}>
+                <span className="skel dark fill" />
+                <span
+                  className={`stage-progress${loaded === null ? ' sweep' : ''}`}
+                  role="progressbar"
+                  aria-label="Loading the 3D heart"
+                  aria-valuenow={loaded === null ? undefined : Math.round(loaded * 100)}
+                >
+                  <i style={loaded === null ? undefined : { transform: `scaleX(${status === 'ready' ? 1 : loaded})` }} />
+                </span>
+              </div>
+            )}
             {status === 'error' && <div className="heart3d-status">The 3D model could not be loaded.</div>}
           </div>
           <div className="credit">
@@ -808,47 +838,48 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
           </div>
         </div>
         <div className="heart3d-hint">
-          Drag to turn · pinch or scroll to zoom · right-drag or two fingers to pan ·{' '}
-          {quiz ? 'tap to answer' : 'tap a part to name it'}
+          Drag to rotate · pinch or scroll to zoom · right-drag or two fingers to pan ·{' '}
+          {quiz ? 'select a structure to answer' : 'select a structure to see its name'}
         </div>
       </div>
 
       <div className="side">
         {quiz && q.panel}
         {!quiz && (
-          <div className="panel">
+          <div className="card">
             {info ? (
               <>
-                <div style={{ fontSize: 16, fontWeight: 650, marginBottom: 2 }}>{info.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 10 }}>
+                <h2 className="heading">{info.name}</h2>
+                <div className="faint small">
                   {info.group}
                   {info.derived ? ' · derived for this app' : ''}
                 </div>
-                <div style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-dim)' }}>{info.note}</div>
+                <p className="muted">{info.note}</p>
                 {info.views && (
-                  <div style={{ fontSize: 12.5, marginTop: 10, color: 'var(--text-faint)' }}>
-                    <b style={{ color: 'var(--text-dim)' }}>Seen in:</b> {info.views}
-                  </div>
+                  <p className="faint small">
+                    <b>Seen in:</b> {info.views}
+                  </p>
                 )}
               </>
             ) : (
-              <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-dim)' }}>
-                A real heart, segmented structure by structure. Turn it to see every surface, cut it
-                open to see inside, and tap anything to name it.
-                <div style={{ marginTop: 10, color: 'var(--text-faint)' }}>
-                  The echo cuts slice and orient it the way the standard views are drawn.
-                </div>
-              </div>
+              <>
+                <h2 className="heading">3D heart</h2>
+                <p className="muted">
+                  A real heart, segmented structure by structure. Rotate it to see every surface, cut it open to see
+                  inside, and select any structure to see its name.
+                </p>
+                <p className="faint small">The echo cuts slice and orient the heart the way the standard views are drawn.</p>
+              </>
             )}
           </div>
         )}
         {!quiz && q.launcher}
 
-        <div className="panel heart3d-controls">
-          <div className="section-title" style={{ marginTop: 0 }}>View from</div>
-          <div className="chiprow">
+        <div className="card heart3d-controls">
+          <div className="eyebrow">View from</div>
+          <div className="optrow">
             {HEART_VIEWS.map((v) => (
-              <button key={v.id} className="chip" onClick={() => goTo(v.dir)}>
+              <button key={v.id} className="btn btn-secondary btn-sm" onClick={() => goTo(v.dir)}>
                 {v.label}
               </button>
             ))}
@@ -858,19 +889,21 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
               give the answer away. */}
           {!(quiz && q.locksCut) && (
             <>
-              <div className="section-title">Cut open</div>
-              <div className="chiprow">
+              <div className="eyebrow">Cut open</div>
+              <div className="optrow" role="radiogroup" aria-label="Cut">
                 {(Object.keys(CUT_LABELS) as CutMode[]).map((m) => (
                   <button
                     key={m}
-                    className="chip"
-                    aria-pressed={cut === m}
+                    className="opt"
+                    role="radio"
+                    aria-checked={cut === m}
                     onClick={() => {
                       setCutPos(m === 'psax' ? PSAX_STOPS[2].at : 0);
                       setCut(m);
                       setPicked(null);
                     }}
                   >
+                    <span className="box round" aria-hidden="true" />
                     {CUT_LABELS[m]}
                   </button>
                 ))}
@@ -889,9 +922,10 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
                 </label>
               )}
               {cut === 'psax' && (
-                <div className="chiprow">
+                <div className="optrow" role="radiogroup" aria-label="Short-axis level">
                   {PSAX_STOPS.map((s) => (
-                    <button key={s.label} className="chip" aria-pressed={Math.abs(cutPos - s.at) < 0.02} onClick={() => setCutPos(s.at)}>
+                    <button key={s.label} className="opt" role="radio" aria-checked={Math.abs(cutPos - s.at) < 0.02} onClick={() => setCutPos(s.at)}>
+                      <span className="box round" aria-hidden="true" />
                       {s.label}
                     </button>
                   ))}
@@ -900,9 +934,9 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
             </>
           )}
 
-          <div className="section-title">Walls</div>
+          <div className="eyebrow">Walls</div>
           <label className="heart3d-slider">
-            <span>Opacity</span>
+            <span>Wall opacity</span>
             <input
               type="range"
               min={0.15}
@@ -912,8 +946,9 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
               onChange={(e) => setWallOpacity(Number(e.target.value))}
             />
           </label>
-          <div className="chiprow">
-            <button className="chip" aria-pressed={showPools} onClick={() => setShowPools((v) => !v)}>
+          <div className="optrow">
+            <button className="opt" role="checkbox" aria-checked={showPools} onClick={() => setShowPools((v) => !v)}>
+              <span className="box" aria-hidden="true"><Check /></span>
               Blood pools
             </button>
           </div>
@@ -921,15 +956,16 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
           {/* Hiding groups, or picking from a list, would answer the quiz. */}
           {!quiz && (
             <>
-              <div className="section-title">Show</div>
-              <div className="chiprow">
+              <div className="eyebrow">Show</div>
+              <div className="optrow">
                 {groups
                   .filter((g) => g !== 'chamber')
                   .map((g) => (
                     <button
                       key={g}
-                      className="chip"
-                      aria-pressed={!hidden.has(g)}
+                      className="opt"
+                      role="checkbox"
+                      aria-checked={!hidden.has(g)}
                       onClick={() =>
                         setHidden((h) => {
                           const next = new Set(h);
@@ -939,18 +975,20 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
                         })
                       }
                     >
+                      <span className="box" aria-hidden="true"><Check /></span>
                       {HEART_GROUP_LABELS[g]}
                     </button>
                   ))}
               </div>
 
-              <div className="section-title">Find a structure</div>
+              <label className="eyebrow" htmlFor="heart-find">Find a structure</label>
               <select
+                id="heart-find"
                 className="heart3d-select"
                 value={picked?.id && picked.id !== 'myocardium' ? picked.id : ''}
                 onChange={(e) => e.target.value && jumpTo(e.target.value)}
               >
-                <option value="">Choose…</option>
+                <option value="">Choose a structure</option>
                 {groups.map((g) => (
                   <optgroup key={g} label={HEART_GROUP_LABELS[g]}>
                     {sortedParts

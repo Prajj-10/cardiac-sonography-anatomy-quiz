@@ -96,7 +96,7 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Ventricular myocardium',
     group: 'wall',
     derived: true,
-    note: 'The muscle of both ventricles and the septum between them. Tap a region to see which wall segment it is.',
+    note: 'The muscle of both ventricles and the septum between them. Select a region to see which wall segment it is.',
   },
 
   // ---------------------------------------------------------------- valves

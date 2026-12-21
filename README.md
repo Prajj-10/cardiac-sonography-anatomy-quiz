@@ -1,8 +1,21 @@
 # Cardiac anatomy drill
 
-A click-the-structure quiz for cardiac sonography, built on professionally
-illustrated echo views with a scheduler that keeps bringing back whatever you
-keep missing.
+A cardiac sonography anatomy quiz. Study each standard echo view with its
+labels, then practise finding and naming every structure, with a review
+schedule that brings back what you miss.
+
+The app has five sections:
+
+- **Today**: continue the last session, review what is due, practise weak
+  spots, or run 10 mixed questions.
+- **Learn**: the views grouped by acoustic window, the same structures grouped
+  by topic, the illustrated plates, the real scans and the 3D heart. A view's
+  page switches between the echo view, its illustration and its real scans.
+- **Practice**: practice by view, by topic or in review, plus the tests (*Which
+  view is this?*, *Identify the window*, *Label the view*, *Match
+  abbreviations*) and an optional 90-second timed round.
+- **Scanning**: the ultrasound consoles and the step-by-step procedures.
+- **Progress**: mastery by window and topic, session history, theme and reset.
 
 ## The views
 
@@ -103,9 +116,9 @@ of path data per console. Adding a console means one new file and one line in
 
 ## The 3D heart
 
-A rotatable heart, built from open anatomical meshes, under its own card on the
-home screen. Drag to turn it, scroll or pinch to zoom, tap a structure to name
-it and read why it matters.
+A rotatable heart, built from open anatomical meshes, at `/learn/3d`. Drag to
+rotate it, scroll or pinch to zoom, and select a structure to see its name and
+why it matters.
 
 - **Views**: front and back (matching the two textbook figures), left side,
   right side, from the apex, and from above.
@@ -124,17 +137,18 @@ finger, so the 3D wall and the 2D wall labels use the same names.
 
 ### Quizzing on it
 
-*Test yourself*, on the heart screen, sets up a quiz on the model itself — its
-own history entry, so Back ends it rather than leaving the heart.
+*Practise on the 3D heart*, on the heart page, starts a session on the model
+itself at `/learn/3d/quiz`, so Back ends it rather than leaving the heart.
 
-- **Find it** names a structure; turn the heart, cut it or see through the
-  walls, and tap it. A wrong tap is named and shown in violet, the answer in
-  green.
+- **Find it** names a structure; rotate the heart, cut it or see through the
+  walls, and select it. A wrong selection is named and shown in red, the answer
+  in green. While the answer is shown the rest of the heart turns grey, so red
+  vessels are never mistaken for a wrong answer.
 - **Name it** turns the heart to face a highlighted structure and offers four
   names. Distractors come from the same family first — the other two pulmonic
   cusps before anything else. Something deep inside is shown **x-ray**: the
   rest of the heart fades to a ghost and the camera closes in on it.
-- **Which slice?** cuts the heart along PLAX, A4C or one of the four PSAX
+- **Echo plane** cuts the heart along PLAX, A4C or one of the four PSAX
   levels and asks which view it is. The cut controls are hidden while it is
   asked.
 - **Blood supply** lights a wall segment and asks which coronary artery
@@ -143,12 +157,12 @@ own history entry, so Back ends it rather than leaving the heart.
 
 Questions can be limited to chambers and walls, valves, great vessels, or the
 coronary circulation. Progress is kept the same way as on the 2D views —
-overdue things first, two right in a row makes one solid — and the home card
-shows how much of the heart is.
+overdue things first, two correct in a row marks a structure mastered — and
+Progress shows how much of the heart is mastered.
 
-**Trace the blood flow** is a drill: fourteen taps from the venae cavae to the
+**Trace the blood flow** is a drill: fourteen selections from the venae cavae to the
 aortic arch, each step asked without naming its answer ("which valve does it
-cross next?"). Wrong taps are counted and the best run is kept, like the
+cross next?"). Incorrect selections are counted and the best run is kept, like the
 console procedures.
 
 A tap counts what is *visible* under the finger. Through turned-down walls
@@ -211,9 +225,10 @@ The artwork is the visible layer. Hit regions are separate, invisible paths
 derived from the illustration's own geometry with boolean operations, so a
 highlighted structure lines up with the drawing exactly instead of being a
 hand-traced approximation. Highlighting outlines that exact boundary in the
-answer's own colour — green for right, red for wrong — rather than washing it
-in a neutral tint, so on a crowded console you can see precisely which key is
-being talked about.
+answer's own colour (amber for the question, green for correct, red for
+incorrect) rather than washing it in a neutral tint, so on a crowded console you
+can see precisely which key is meant. Once an answer is shown, the artwork turns
+grey so that red always means incorrect, never an artery.
 
 **Labels are callouts**, the way an anatomical atlas sets them: the name sits
 in a gutter clear of the drawing and an arrow points to the structure. Each
@@ -223,11 +238,11 @@ nothing overlaps even with twenty-six controls named at once. Screens that show
 labels reserve the gutters up front, so the drawing does not resize under you
 the moment an answer appears.
 
-**Five quiz modes.** *Find it* gives a name and you click the structure; *Name
-it* highlights a structure and you pick from four options. Distractors are not
+**Five question types.** *Find it* names a structure and you select it; *Name
+it* outlines a structure and you choose from four options. Distractors are not
 random — each structure lists what it actually gets confused with, so the
 moderator band comes up against the papillary muscles rather than the aorta.
-The console views add *What it does*, *Do the job* and *Other machine*; a mode
+The console views add *Function*, *Task* and *Other console*; a mode
 only appears on a view whose data can actually support it, so the echo views
 still offer two.
 
@@ -236,9 +251,27 @@ the callouts scale with it. Several structures on an echo plate are smaller
 than a fingertip on a phone, so this is what makes them reliably tappable. A
 drag that crosses a structure pans rather than answering.
 
-**The browser's Back button works.** Screens are a stack with real history
-entries behind them, so Back steps quiz → setup → home instead of leaving the
-site, which is what every phone user expects it to do.
+**Every page has a URL.** `/learn/view/echo-plax`, `/practice/view/echo-a4c`,
+`/scanning/procedure/ge-shutdown` and so on can be bookmarked or shared, and the
+browser's Back button steps back through them. A running session is held in
+memory, so reloading it returns to where it was started.
+
+**Hints, keys and screen readers.** Each question has up to three hints: on a
+choice question each removes a wrong answer, on a find question they give the
+structure's group, then outline the candidates, then show the answer. Any hint
+means the answer does not count as known. On a keyboard, 1–4 answer, Enter
+continues, H shows a hint and Esc ends the session. Verdicts are announced, and
+find questions offer *Choose from a list instead* so they never require
+pointing.
+
+**Themes.** *Scan room* is pitch black, *Study* is white, and *System* follows
+the device. Echo views, scans and the 3D heart always sit on black, as on the
+machine. The interface chrome is monochrome. Colour does two separate jobs:
+answer colours (amber, green, red, sky blue, orange) only ever mark answers, and
+six muted identity colours (indigo, violet, orchid, teal, slate, grey, in
+`src/content.ts`) tell windows, topics, tests and consoles apart on cards,
+icons, rings and bars. Identity colours never appear inside a question. The type
+is Atkinson Hyperlegible, designed for low-vision readers.
 
 **What it remembers**, in `localStorage`, per structure and per view:
 
@@ -247,17 +280,12 @@ site, which is what every phone user expects it to do.
 - Questions are ordered by how overdue they are — never seen first, then low
   accuracy, then whatever has rested longest.
 - Taking a hint means the answer does not count, so it comes back round.
-- The results screen offers to drill only the ones you missed.
+- Answered structures come back for review: anything not yet correct twice in
+  a row, then after 1, 3 and 7 days.
+- The results screen offers to practise only the ones you missed, and every
+  finished session is listed in Progress.
 
-"Reset everything" on the home screen clears it.
-
-## The home screen
-
-Sections fold. Each console gets its own band, the illustrated views get one,
-and the procedures get one. The imported scans are last and start folded away —
-there can be hundreds of them and they are near-identical cards, so left open
-they bury everything else. Opening one gives a denser grid than the rest of the
-page uses, for the same reason.
+*Reset all progress* in Progress clears it.
 
 ## Running it
 

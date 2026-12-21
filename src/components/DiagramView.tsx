@@ -22,6 +22,9 @@ interface Props {
    *  when the question is "find the Freeze key". Screens that ask you to point
    *  at something should turn these off while the question is open. */
   hideArtLabels?: boolean;
+  /** Turn the artwork grey, so only the answer colours carry colour —
+   *  drawings use red for arteries, and red also means a wrong answer. */
+  muteArt?: boolean;
   /** Reserve the side gutters that callout labels live in, even before any
    *  label is showing. Screens that will label something should set this, so
    *  the artwork does not resize underneath the reader the moment a label
@@ -73,6 +76,7 @@ export function DiagramView({
   interactive,
   labelSpace,
   hideArtLabels,
+  muteArt,
   zoomable,
 }: Props) {
   const uid = useId();
@@ -80,6 +84,10 @@ export function DiagramView({
   const contentRef = useRef<SVGGElement>(null);
   const [anchors, setAnchors] = useState<Record<string, Anchor>>({});
   const [measured, setMeasured] = useState<Box | null>(null);
+  // Which scan image has arrived. Until it has, a placeholder pulses in its
+  // place and the image fades in over it.
+  const [shownImage, setShownImage] = useState<string | null>(null);
+  const imageReady = !diagram.image || shownImage === diagram.image.href;
 
   // Labels need to know where each shape actually sits, which only the browser
   // can tell us. A bounding-box centre lands outside anything concave — a wall
@@ -428,9 +436,9 @@ export function DiagramView({
   // console, so the outline is drawn in the state's own colour rather than a
   // neutral one, which makes the edge of the hit area unambiguous.
   const colourFor = (state: RegionState) => {
-    if (state === 'correct') return 'var(--good)';
-    if (state === 'wrong') return 'var(--bad)';
-    if (state === 'target') return 'var(--accent)';
+    if (state === 'correct') return 'var(--correct)';
+    if (state === 'wrong') return 'var(--wrong)';
+    if (state === 'target') return 'var(--target)';
     return 'transparent';
   };
   const isLit = (state: RegionState) => state !== 'idle' && state !== 'muted';
@@ -474,16 +482,31 @@ export function DiagramView({
 
       <g ref={contentRef}>
         <g clipPath={diagram.clip ? `url(#${uid}-clip)` : undefined}>
+        <g className={muteArt ? 'muted-art' : undefined}>
         {diagram.image && (
-          <image
-            href={diagram.image.href}
-            x={diagram.image.x}
-            y={diagram.image.y}
-            width={diagram.image.width}
-            height={diagram.image.height}
-            preserveAspectRatio="none"
-            pointerEvents="none"
-          />
+          <>
+            <rect
+              className={`skel-rect${imageReady ? ' out' : ''}`}
+              x={diagram.image.x}
+              y={diagram.image.y}
+              width={diagram.image.width}
+              height={diagram.image.height}
+              pointerEvents="none"
+            />
+            <image
+              key={diagram.image.href}
+              className={imageReady ? 'img-in' : 'img-wait'}
+              href={diagram.image.href}
+              x={diagram.image.x}
+              y={diagram.image.y}
+              width={diagram.image.width}
+              height={diagram.image.height}
+              preserveAspectRatio="none"
+              pointerEvents="none"
+              onLoad={() => setShownImage(diagram.image!.href)}
+              onError={() => setShownImage(diagram.image!.href)}
+            />
+          </>
         )}
 
         {diagram.art?.map((dec, i) => (
@@ -510,6 +533,8 @@ export function DiagramView({
           />
         ))}
 
+        </g>
+
         {diagram.regions.map((region) => {
           const state = states[region.id] ?? 'idle';
           const lit = isLit(state);
@@ -526,6 +551,7 @@ export function DiagramView({
               strokeWidth={lit ? size * 0.2 : 0}
               strokeLinejoin="round"
               strokeOpacity={lit ? 0.95 : 0}
+              strokeDasharray={state === 'target' ? `${size * 0.6} ${size * 0.35}` : undefined}
               style={{ transition: 'fill 0.18s, fill-opacity 0.18s, stroke-opacity 0.18s' }}
               onClick={
                 interactive && onPick

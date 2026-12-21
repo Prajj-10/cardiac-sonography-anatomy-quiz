@@ -2,7 +2,11 @@ import type { Diagram, QuizMode, Region, RegionStats } from './types';
 import { statsFor } from './storage';
 import { diagramById } from './data';
 
+/** A question about one structure (or control) on one diagram. */
 export interface Question {
+  kind: 'region';
+  /** The diagram it is asked on. Sessions can mix diagrams. */
+  diagram: Diagram;
   region: Region;
   mode: QuizMode;
   /** Populated for 'name' and 'cross': four names, one of them right. */
@@ -14,6 +18,29 @@ export interface Question {
   /** For 'cross', the console the choices are drawn from, so the prompt can
    *  say which machine it is asking about. */
   answerMachine?: string;
+}
+
+/** A question answered by choosing from a list, about a whole diagram rather
+ *  than one structure on it: which view is this, which window. */
+export interface PickQuestion {
+  kind: 'pick';
+  test: string;
+  diagram: Diagram;
+  prompt: string;
+  /** Where the result is recorded, so these get spaced review too. */
+  stat: { diagramId: string; regionId: string };
+  choices: { id: string; label: string }[];
+  answerId: string;
+  explain: { name: string; note: string };
+  /** A clue offered as the first hint. */
+  clue?: string;
+}
+
+export type AnyQuestion = Question | PickQuestion;
+
+/** What a missed question is remembered as, so it can be asked again. */
+export function refOf(q: AnyQuestion): string {
+  return q.kind === 'pick' ? `${q.stat.diagramId}/${q.stat.regionId}` : `${q.diagram.id}/${q.region.id}`;
 }
 
 function shuffle<T>(items: T[]): T[] {
@@ -36,7 +63,7 @@ export function priority(stat: RegionStats, now: number): number {
 
 /** Three plausible wrong names: prefer the ones she is likely to mix up, then
  *  anything else from the same group, then the rest of the pool. */
-function buildChoices(answer: Region, pool: Region[]): Region[] {
+export function buildChoices(answer: Region, pool: Region[]): Region[] {
   const byId = new Map(pool.map((r) => [r.id, r]));
   const picked: Region[] = [];
   const take = (candidates: Region[]) => {
@@ -77,6 +104,27 @@ function modesFor(region: Region, wanted: QuizMode[]): QuizMode[] {
   return usable.length > 0 ? usable : ['find'];
 }
 
+/** Practice modes for a single diagram, with how each is described when
+ *  choosing it. */
+export const MODE_INFO: Record<QuizMode, { label: string; blurb: string }> = {
+  find: { label: 'Find it', blurb: 'A structure is named. Select it on the image.' },
+  name: { label: 'Name it', blurb: 'A structure is outlined. Choose its name.' },
+  does: { label: 'Function', blurb: 'A control is outlined. Choose what it does.' },
+  function: { label: 'Task', blurb: 'A scanning task is described. Select the control that does it.' },
+  cross: { label: 'Other console', blurb: 'Choose the control that does the same job on the other console.' },
+};
+
+/** Which modes a diagram can be practised in. Find and name work on anything
+ *  with regions; the others need data only consoles carry, and a mode only
+ *  appears where at least four regions can support a four-choice question. */
+export function modesForDiagram(diagram: Diagram): QuizMode[] {
+  const modes: QuizMode[] = ['find', 'name'];
+  if (diagram.regions.filter((r) => r.does).length >= 4) modes.push('does');
+  if (diagram.regions.some((r) => r.task)) modes.push('function');
+  if (diagram.regions.some((r) => r.equivalent)) modes.push('cross');
+  return modes;
+}
+
 export interface BuildOptions {
   diagram: Diagram;
   groups: string[];
@@ -88,6 +136,7 @@ export interface BuildOptions {
 }
 
 export function buildQuiz({ diagram, groups, modes, length, stats, only }: BuildOptions): Question[] {
+  const ask = (region: Region, mode: QuizMode) => askAbout(diagram, region, mode);
   const now = Date.now();
   let pool = diagram.regions.filter((r) => groups.includes(r.group));
   if (only?.length) pool = diagram.regions.filter((r) => only.includes(r.id));
@@ -103,39 +152,80 @@ export function buildQuiz({ diagram, groups, modes, length, stats, only }: Build
   for (let i = 0; i < length; i++) {
     const region = ordered[i % ordered.length];
     const usable = modesFor(region, modes);
-    const mode = usable[Math.floor(Math.random() * usable.length)];
-
-    if (mode === 'cross') {
-      // The answer is on the other console, so the choices come from that
-      // diagram and the region here is only what gets highlighted.
-      const target = resolveEquivalent(region)!;
-      questions.push({
-        region,
-        mode,
-        choices: buildChoices(target.region, target.diagram.regions),
-        answerId: target.region.id,
-        answerMachine: target.diagram.machine ?? target.diagram.name,
-      });
-      continue;
-    }
-
-    questions.push({
-      region,
-      mode,
-      // Name and what-it-does questions need distractors drawn from the whole
-      // diagram, not just the groups she filtered to, or the answer becomes
-      // guessable. What-it-does can only offer regions that have a `does`
-      // line, or three of the four options would be blank.
-      choices:
-        mode === 'name'
-          ? buildChoices(region, diagram.regions)
-          : mode === 'does'
-            ? buildChoices(region, diagram.regions.filter((r) => r.does))
-            : undefined,
-    });
+    questions.push(ask(region, usable[Math.floor(Math.random() * usable.length)]));
   }
   return questions;
 }
+
+/** One question about a region, in a mode it supports. */
+export function askAbout(diagram: Diagram, region: Region, mode: QuizMode): Question {
+  if (mode === 'cross') {
+    // The answer is on the other console, so the choices come from that
+    // diagram and the region here is only what gets highlighted.
+    const target = resolveEquivalent(region)!;
+    return {
+      kind: 'region',
+      diagram,
+      region,
+      mode,
+      choices: buildChoices(target.region, target.diagram.regions),
+      answerId: target.region.id,
+      answerMachine: target.diagram.machine ?? target.diagram.name,
+    };
+  }
+  return {
+    kind: 'region',
+    diagram,
+    region,
+    mode,
+    // Name and what-it-does questions need distractors drawn from the whole
+    // diagram, not just the groups chosen, or the answer becomes guessable.
+    // What-it-does can only offer regions that have a `does` line.
+    choices:
+      mode === 'name'
+        ? buildChoices(region, diagram.regions)
+        : mode === 'does'
+          ? buildChoices(region, diagram.regions.filter((r) => r.does))
+          : undefined,
+  };
+}
+
+/** A session that mixes diagrams: review, weak spots, a topic across views.
+ *  Units are ordered by how overdue they are, as in a single-view session. */
+export function buildMixed(
+  units: { diagram: Diagram; region: Region }[],
+  modes: QuizMode[],
+  length: number,
+  stats: Record<string, RegionStats>,
+): Question[] {
+  if (units.length === 0) return [];
+  const now = Date.now();
+  const ordered = [...units].sort(
+    (a, b) =>
+      priority(statsFor(stats, a.diagram.id, a.region.id), now) -
+      priority(statsFor(stats, b.diagram.id, b.region.id), now),
+  );
+  return Array.from({ length: Math.max(length, 1) }, (_, i) => {
+    const { diagram, region } = ordered[i % ordered.length];
+    const usable = modesFor(region, modes);
+    return askAbout(diagram, region, usable[Math.floor(Math.random() * usable.length)]);
+  });
+}
+
+/** Choices for a pick question: the answer and three others, the ones from
+ *  the same family first so the question is a real discrimination. */
+export function pickChoices<T extends { id: string }>(answer: T, pools: T[][], count = 4): T[] {
+  const picked: T[] = [];
+  for (const pool of pools) {
+    for (const c of shuffle(pool)) {
+      if (picked.length >= count - 1) break;
+      if (c.id !== answer.id && !picked.some((p) => p.id === c.id)) picked.push(c);
+    }
+  }
+  return shuffle([answer, ...picked]);
+}
+
+export { shuffle };
 
 /** What counts as right for a question. */
 export function answerIdOf(question: Question): string {

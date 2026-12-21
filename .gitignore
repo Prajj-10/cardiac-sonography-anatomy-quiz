@@ -30,3 +30,8 @@ dist-ssr
 /public/scans/
 /src/data/scans/
 /.camus-cache/
+
+# BodyParts3D meshes fetched by scripts/build-heart.cjs. The built model,
+# public/models/heart.glb, is committed — CC BY 4.0 allows it, with credit —
+# so this cache is only needed to rebuild it.
+/.bp3d-cache/

@@ -14,15 +14,15 @@ export type HeartMode = 'find' | 'name' | 'slice' | 'territory';
 export const MODE_LABELS: Record<HeartMode, string> = {
   find: 'Find it',
   name: 'Name it',
-  slice: 'Which slice?',
+  slice: 'Echo plane',
   territory: 'Blood supply',
 };
 
 export const MODE_HINTS: Record<HeartMode, string> = {
-  find: 'A name is given — turn the heart, cut it or see through the walls, and tap it.',
-  name: 'The heart turns to a highlighted structure — pick its name.',
-  slice: 'The heart is cut along an echo plane — say which view it is.',
-  territory: 'A wall segment lights up — which coronary artery supplies it?',
+  find: 'Find it: a structure is named; select it on the heart.',
+  name: 'Name it: a structure is highlighted; choose its name.',
+  slice: 'Echo plane: the heart is cut along an echo plane; choose the view.',
+  territory: 'Blood supply: a wall segment is highlighted; choose the artery that supplies it.',
 };
 
 export type Topic = 'chambers' | 'valves' | 'vessels' | 'coronary';
@@ -292,14 +292,14 @@ const parts = (prefix: string) => Object.keys(HEART_PARTS).filter((id) => id.sta
 export const FLOW_ID = 'heart3d-blood-flow';
 
 export const FLOW_STEPS: FlowStep[] = [
-  { ask: 'Deoxygenated blood comes back from the body. Tap a vessel that brings it into the heart.', label: 'Superior or inferior vena cava', accept: ['svc', 'ivc'] },
+  { ask: 'Deoxygenated blood comes back from the body. Select a vessel that brings it into the heart.', label: 'Superior or inferior vena cava', accept: ['svc', 'ivc'] },
   { ask: 'Which chamber does it empty into?', label: 'Right atrium', accept: ['ra-cavity', 'ra-wall'] },
   { ask: 'Which valve does it cross next?', label: 'Tricuspid valve', accept: parts('tv-'), internal: true },
   { ask: 'Which chamber does that valve open into?', label: 'Right ventricle', accept: ['rv-cavity', ...RV_SEGS.map(segKey)] },
   { ask: 'Which valve does it leave through?', label: 'Pulmonic valve', accept: parts('pv-'), internal: true },
   { ask: 'Which vessel carries it toward the lungs?', label: 'Pulmonary trunk', accept: ['pulmonary-trunk'] },
-  { ask: 'Where does that vessel divide? Tap either branch.', label: 'Right or left pulmonary artery', accept: ['rpa', 'lpa'] },
-  { ask: 'Oxygenated in the lungs, it comes back. Tap a vessel that returns it.', label: 'A pulmonary vein', accept: ['rspv', 'ripv', 'lspv', 'lipv'] },
+  { ask: 'Where does that vessel divide? Select either branch.', label: 'Right or left pulmonary artery', accept: ['rpa', 'lpa'] },
+  { ask: 'Oxygenated in the lungs, it comes back. Select a vessel that returns it.', label: 'A pulmonary vein', accept: ['rspv', 'ripv', 'lspv', 'lipv'] },
   { ask: 'Which chamber do those vessels drain into?', label: 'Left atrium', accept: ['la-cavity', 'la-wall'] },
   { ask: 'Which valve does it cross?', label: 'Mitral valve', accept: parts('mv-'), internal: true },
   { ask: 'Into which chamber?', label: 'Left ventricle', accept: ['lv-cavity', ...LV_SEGS.map(segKey)] },

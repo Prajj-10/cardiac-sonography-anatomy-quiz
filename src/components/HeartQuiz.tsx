@@ -1,4 +1,19 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Check, Route } from 'lucide-react';
+import {
+  ChoiceList,
+  ContinueButton,
+  Feedback,
+  HintButton,
+  HintNote,
+  Prompt,
+  ResultsPanel,
+  SessionBar,
+  useSessionKeys,
+  type Outcome,
+} from './session';
+import { recordSession } from '../storage';
+import { ProgressButton } from './motion';
 import { priority } from '../quiz';
 import { loadStats, loadWorkflowStats, masteryOf, recordAttempt, recordWorkflowRun, statsFor } from '../storage';
 import type { RegionStats, WorkflowStats } from '../types';
@@ -46,6 +61,9 @@ export interface Directive {
   frame: { token: string; aim?: string; close?: boolean; reset?: boolean };
   /** A floating name pinned to a key. */
   tag?: { key: string; text: string };
+  /** Turn every unlit part grey while an answer is shown: arteries are red,
+   *  and red also marks a wrong answer. */
+  muteRest?: boolean;
 }
 
 type Segment = (typeof MYO_SEGMENTS)[number];
@@ -60,6 +78,7 @@ interface Run {
   index: number;
   answered: { correct: boolean; picked?: string } | null;
   score: number;
+  outcomes: Outcome[];
   missed: string[];
   usedHint: boolean;
   done: boolean;
@@ -153,13 +172,17 @@ function lower(name: string) {
 
 interface Options {
   active: boolean;
+  /** Whether the model has loaded, and how much of it has (0–1, or null
+   *  when the size is unknown). Starting waits for it. */
+  ready: boolean;
+  progress: number | null;
   onStart: () => void;
   onExit: () => void;
   onStatsChange?: (stats: Record<string, RegionStats>) => void;
   onFlowStatsChange?: (stats: Record<string, WorkflowStats>) => void;
 }
 
-export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowStatsChange }: Options) {
+export function useHeartQuiz({ active, ready, progress, onStart, onExit, onStatsChange, onFlowStatsChange }: Options) {
   const [modes, setModes] = useState<HeartMode[]>(['find', 'name']);
   const [topics, setTopics] = useState<Topic[]>(ALL_TOPICS);
   const [length, setLength] = useState(10);
@@ -176,7 +199,7 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
   const startQuiz = (only?: string[]) => {
     const questions = buildRun(modes, topics, length, only);
     if (questions.length === 0) return;
-    setRun({ questions, index: 0, answered: null, score: 0, missed: [], usedHint: false, done: false });
+    setRun({ questions, index: 0, answered: null, score: 0, outcomes: questions.map(() => null), missed: [], usedHint: false, done: false });
     setFlow(null);
     setRunId((n) => n + 1);
     if (!active) onStart();
@@ -197,7 +220,8 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
     setRun({
       ...run,
       answered: { correct, picked },
-      score: run.score + (correct ? 1 : 0),
+      score: run.score + (credited ? 1 : 0),
+      outcomes: run.outcomes.map((o, i) => (i === run.index ? (credited ? 'ok' : 'no') : o)),
       missed: !credited && !run.missed.includes(q.unit) ? [...run.missed, q.unit] : run.missed,
     });
     const stats = recordAttempt({
@@ -216,7 +240,10 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
 
   const next = () => {
     if (!run) return;
-    if (run.index + 1 >= run.questions.length) setRun({ ...run, done: true });
+    if (run.index + 1 >= run.questions.length) {
+      recordSession({ at: Date.now(), title: '3D heart', correct: run.score, total: run.questions.length });
+      setRun({ ...run, done: true });
+    }
     else setRun({ ...run, index: run.index + 1, answered: null, usedHint: false });
   };
 
@@ -260,6 +287,7 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
       const last = flow.trail[flow.trail.length - 1];
       return {
         highlight,
+        muteRest: !!flow.wrong,
         frame: { token: `${runId}:flow`, reset: true },
         tag: flow.wrong
           ? { key: flow.wrong, text: keyName(flow.wrong) }
@@ -279,6 +307,7 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
       const key = segKey(q.segment.id);
       return {
         highlight: { [key]: a ? 'correct' : 'target' },
+        muteRest: !!a,
         frame: { token, aim: key },
         tag: a ? { key, text: q.segment.name } : undefined,
       };
@@ -289,6 +318,7 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
       for (const k of item.show) highlight[k] = a ? 'correct' : 'target';
       return {
         highlight,
+        muteRest: !!a,
         seeThrough: item.internal,
         ghost: item.internal,
         frame: { token, aim: item.show[0], close: item.internal },
@@ -304,6 +334,7 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
     // the camera — she navigates from a known place.
     return {
       highlight,
+      muteRest: !!a,
       seeThrough: item.internal && (!!a || run.usedHint),
       ghost: item.internal && !!a,
       frame: { token, reset: true },
@@ -315,49 +346,42 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
   let prompt: ReactNode = null;
   if (active && flow) {
     prompt = (
-      <div className="prompt-wrap">
-        <p className="prompt">{flow.done ? <>The blood is on its way to the body.</> : FLOW_STEPS[flow.step].ask}</p>
-        <div className="scorebar">
-          <span>
-            Step <b>{Math.min(flow.step + 1, FLOW_STEPS.length)}</b> / {FLOW_STEPS.length}
-          </span>
-          <span className="progress">
-            <i style={{ width: `${(flow.step / FLOW_STEPS.length) * 100}%` }} />
-          </span>
-          <span>
-            <b>{flow.misses}</b> wrong
-          </span>
-        </div>
+      <div className="heart-session">
+        <SessionBar
+          outcomes={FLOW_STEPS.map((_, i) => (i < flow.step ? 'ok' : null))}
+          current={flow.step}
+          total={FLOW_STEPS.length}
+          onEnd={onExit}
+          endLabel="End blood-flow drill"
+          counterLabel={`Step ${Math.min(flow.step + 1, FLOW_STEPS.length)} / ${FLOW_STEPS.length}`}
+        />
+        <Prompt meta={`Trace the blood flow · ${flow.misses === 0 ? 'No errors so far' : `${flow.misses} incorrect`}`}>
+          {flow.done ? 'Blood flow traced from the venae cavae to the aortic arch.' : FLOW_STEPS[flow.step].ask}
+        </Prompt>
       </div>
     );
   } else if (active && run && q) {
     prompt = (
-      <div className="prompt-wrap">
-        <p className="prompt">
+      <div className="heart-session">
+        <SessionBar outcomes={run.outcomes} current={run.index} total={run.questions.length} onEnd={onExit} />
+        <Prompt meta={`${MODE_LABELS[q.mode]} · 3D heart`}>
           {q.mode === 'find' && (
             <>
-              Tap the <b>{lower(q.item.name)}</b>
+              Select the <b>{lower(q.item.name)}</b>
             </>
           )}
-          {q.mode === 'name' && <>What is the highlighted structure?</>}
-          {q.mode === 'slice' && <>Which echo view is this slice?</>}
+          {q.mode === 'name' && (
+            <>
+              Name the structure <b className="amber">highlighted in amber</b>
+            </>
+          )}
+          {q.mode === 'slice' && <>Which echo view does this cut show?</>}
           {q.mode === 'territory' && (
             <>
-              Which artery usually supplies the <b>highlighted wall</b>?
+              Which artery usually supplies the <b className="amber">wall highlighted in amber</b>?
             </>
           )}
-        </p>
-        <div className="scorebar">
-          <span>
-            <b>{run.index + 1}</b> / {run.questions.length}
-          </span>
-          <span className="progress">
-            <i style={{ width: `${((run.index + (run.answered ? 1 : 0)) / run.questions.length) * 100}%` }} />
-          </span>
-          <span>
-            <b>{run.score}</b> right
-          </span>
-        </div>
+        </Prompt>
       </div>
     );
   }
@@ -365,37 +389,44 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
   // ---------------------------------------------------------------- the side panel
   const best = flowStats[FLOW_ID];
 
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const launcher = (
-    <div className="panel heart3d-controls">
-      <div className="section-title" style={{ marginTop: 0 }}>
-        Test yourself
-      </div>
-      <div className="chiprow">
+    <div className="card heart3d-controls">
+      <h2 className="heading">Practise on the 3D heart</h2>
+      <div className="eyebrow">Question types</div>
+      <div className="optrow">
         {ALL_MODES.map((m) => (
           <button
             key={m}
-            className="chip"
-            aria-pressed={modes.includes(m)}
-            title={MODE_HINTS[m]}
-            onClick={() => setModes((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]))}
+            className="opt"
+            role="checkbox"
+            aria-checked={modes.includes(m)}
+            onClick={() => setModes((cur) => toggle(cur, m))}
           >
+            <span className="box" aria-hidden="true">
+              <Check />
+            </span>
             {MODE_LABELS[m]}
           </button>
         ))}
       </div>
-      <div className="heart3d-modehint">{modes.map((m) => MODE_HINTS[m]).join(' ') || 'Pick at least one kind of question.'}</div>
+      <p className="faint small">{modes.map((m) => MODE_HINTS[m]).join(' ') || 'Select at least one question type.'}</p>
 
       {usesTopics && (
         <>
-          <div className="section-title">Structures</div>
-          <div className="chiprow">
+          <div className="eyebrow">Structures</div>
+          <div className="optrow">
             {ALL_TOPICS.map((t) => (
               <button
                 key={t}
-                className="chip"
-                aria-pressed={topics.includes(t)}
-                onClick={() => setTopics((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]))}
+                className="opt"
+                role="checkbox"
+                aria-checked={topics.includes(t)}
+                onClick={() => setTopics((cur) => toggle(cur, t))}
               >
+                <span className="box" aria-hidden="true">
+                  <Check />
+                </span>
                 {TOPIC_LABELS[t]}
               </button>
             ))}
@@ -403,25 +434,34 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
         </>
       )}
 
-      <div className="section-title">Questions</div>
-      <div className="chiprow">
+      <div className="eyebrow">Number of questions</div>
+      <div className="optrow" role="radiogroup" aria-label="Number of questions">
         {LENGTHS.map((n) => (
-          <button key={n} className="chip" aria-pressed={length === n} onClick={() => setLength(n)}>
+          <button key={n} className="opt" role="radio" aria-checked={length === n} onClick={() => setLength(n)}>
+            <span className="box round" aria-hidden="true" />
             {n}
           </button>
         ))}
       </div>
 
-      <button className="primary" style={{ marginTop: 14, width: '100%' }} disabled={pool === 0} onClick={() => startQuiz()}>
-        Start quiz
-      </button>
-      <div className="heart3d-modehint">
-        {pool} to draw from · {Math.round(mastery * 100)}% of the heart solid
-      </div>
+      <ProgressButton
+        className="btn-primary btn-block"
+        loading={!ready}
+        progress={progress}
+        loadingLabel="Loading the 3D heart"
+        disabled={pool === 0}
+        onClick={() => startQuiz()}
+      >
+        Start practice
+      </ProgressButton>
+      <p className="faint small">
+        {pool} questions available · {Math.round(mastery * 100)}% of the heart mastered
+      </p>
 
-      <button className="iconbtn" style={{ marginTop: 12, width: '100%' }} onClick={startFlow}>
+      <button className="btn btn-secondary btn-block" disabled={!ready} onClick={startFlow}>
+        <Route aria-hidden="true" />
         Trace the blood flow
-        {best ? ` · best ${best.bestMisses} wrong` : ''}
+        {best ? ` · best: ${best.bestMisses === 0 ? 'no errors' : `${best.bestMisses} incorrect`}` : ''}
       </button>
     </div>
   );
@@ -430,88 +470,70 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
   if (active && flow) {
     panel = (
       <>
-        <div className="panel">
+        <div className="card">
+          <div className="eyebrow">Route so far</div>
           <ol className="flowtrail">
             {FLOW_STEPS.slice(0, flow.step).map((s) => (
               <li key={s.label}>{s.label}</li>
             ))}
-            {!flow.done && <li className="next">{flow.hinted ? FLOW_STEPS[flow.step].label : '?'}</li>}
+            {!flow.done && <li className="next">{flow.hinted ? FLOW_STEPS[flow.step].label : 'Next structure'}</li>}
           </ol>
         </div>
         {flow.done ? (
           <>
-            <div className={`feedback ${flow.misses === 0 ? 'ok' : 'no'}`}>
-              <span className="verdict">
-                {flow.misses === 0 ? 'A clean run — every step first time.' : `Done, with ${flow.misses} wrong tap${flow.misses === 1 ? '' : 's'}.`}
-              </span>
-              <span className="note">
-                Right heart to lungs, lungs to left heart, left heart to body. Best so far:{' '}
-                {best?.bestMisses ?? flow.misses} wrong.
-              </span>
-            </div>
-            <button className="primary" onClick={startFlow}>
-              Again
+            <Feedback correct={flow.misses === 0} title={flow.misses === 0 ? 'Completed with no errors' : 'Completed'}>
+              <p>
+                {flow.misses === 0
+                  ? 'Every step was correct on the first attempt.'
+                  : `${flow.misses} incorrect selection${flow.misses === 1 ? '' : 's'}.`}{' '}
+                Right heart to the lungs, lungs to the left heart, left heart to the body. Best result:{' '}
+                {(best?.bestMisses ?? flow.misses) === 0 ? 'no errors' : `${best?.bestMisses ?? flow.misses} incorrect`}.
+              </p>
+            </Feedback>
+            <button className="btn btn-primary btn-block" onClick={startFlow}>
+              Start again
+            </button>
+            <button className="btn btn-ghost btn-block" onClick={onExit}>
+              Back to the heart
             </button>
           </>
         ) : (
           <>
             {flow.wrong && (
-              <div className="feedback no">
-                <span className="verdict">That is the {lower(keyName(flow.wrong))}, in violet — not where it goes next.</span>
-              </div>
+              <Feedback correct={false}>
+                <p>That is the {lower(keyName(flow.wrong))} (in red). It is not the next step in the route.</p>
+              </Feedback>
             )}
+            {flow.hinted && <HintNote>The next structure is named in the route above. This step counts as incorrect.</HintNote>}
             <button
-              className="iconbtn"
+              className="btn btn-secondary btn-block"
               disabled={flow.hinted}
               onClick={() => setFlow({ ...flow, hinted: true, misses: flow.misses + 1 })}
             >
-              {flow.hinted ? 'Named above — counted as a wrong tap' : 'Name it for me (counts as a wrong tap)'}
+              {flow.hinted ? 'Next structure shown' : 'Show the next structure'}
             </button>
-            <div className="hintline">
+            <p className="faint small keyhint">
               {FLOW_STEPS[flow.step].internal
-                ? 'Valves are inside — turn the walls down or cut the heart open to reach them.'
-                : 'Turn the heart to find it, then tap.'}
-            </div>
+                ? 'Valves are inside the heart. Lower the wall opacity or cut the heart open to reach them.'
+                : 'Rotate the heart to find it, then select it.'}
+            </p>
           </>
         )}
-        <button className="iconbtn" onClick={onExit}>
-          {flow.done ? 'Back to the heart' : 'End drill'}
-        </button>
       </>
     );
   } else if (active && run?.done) {
     panel = (
-      <div className="panel">
-        <div className="bigscore">{Math.round((run.score / run.questions.length) * 100)}%</div>
-        <div style={{ color: 'var(--text-dim)', fontSize: 14 }}>
-          {run.score} of {run.questions.length} on the 3D heart
-        </div>
-        <div style={{ color: 'var(--text-dim)', fontSize: 14, margin: '4px 0 12px' }}>
-          {run.missed.length === 0
-            ? 'Nothing missed. The ones you know will come round less often.'
-            : 'Missed, or answered with a hint — these come back first next time:'}
-        </div>
-        {run.missed.length > 0 && (
-          <ul className="missedlist">
-            {run.missed.map((u) => (
-              <li key={u}>{unitName(u)}</li>
-            ))}
-          </ul>
-        )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-          {run.missed.length > 0 && (
-            <button className="primary" onClick={() => startQuiz(run.missed)}>
-              Drill the {run.missed.length} I missed
-            </button>
-          )}
-          <button className={run.missed.length ? 'iconbtn' : 'primary'} onClick={() => startQuiz()}>
-            Another {length}
-          </button>
-          <button className="iconbtn" onClick={onExit}>
-            Back to the heart
-          </button>
-        </div>
-      </div>
+      <ResultsPanel
+        correct={run.score}
+        total={run.questions.length}
+        subtitle="3D heart"
+        missed={run.missed.map((u) => ({ key: u, name: unitName(u) }))}
+        onDrillMissed={() => startQuiz(run.missed)}
+        onAgain={() => startQuiz()}
+        againLabel={`New session (${length})`}
+        onBack={onExit}
+        backLabel="Back to the heart"
+      />
     );
   } else if (active && run && q) {
     const a = run.answered;
@@ -526,69 +548,77 @@ export function useHeartQuiz({ active, onStart, onExit, onStatsChange, onFlowSta
           : { name: q.item.name, note: q.item.note };
     const wrongText = () => {
       if (q.mode === 'find') {
-        return a?.picked ? `That was the ${lower(keyName(a.picked))} (in violet). The answer is in green.` : 'Not that one.';
+        return a?.picked ? `You selected the ${lower(keyName(a.picked))} (in red). The correct answer is in green.` : null;
       }
       const picked = choiceList.find((c) => c.id === a?.picked);
-      if (q.mode === 'territory') return `Not the ${picked?.name ?? 'one picked'}.`;
-      return picked ? `Not the ${lower(picked.name)}.` : 'Not that one.';
+      return picked ? `You chose ${picked.name}.` : null;
     };
 
     panel = (
       <>
         {choiceList.length > 0 && (
-          <div className="choices">
-            {choiceList.map((c) => {
-              const cls = !a ? '' : c.id === rightId ? ' correct' : c.id === a.picked ? ' wrong' : '';
-              return (
-                <button key={c.id} className={`choice${cls}`} disabled={!!a} onClick={() => answer(c.id === rightId, c.id)}>
-                  {c.name}
-                </button>
-              );
-            })}
-          </div>
+          <ChoiceList
+            choices={choiceList.map((c) => ({ id: c.id, label: c.name }))}
+            rightId={rightId}
+            picked={a?.picked}
+            answered={!!a}
+            onPick={(id) => answer(id === rightId, id)}
+          />
         )}
         {a ? (
           <>
-            <div className={`feedback ${a.correct ? 'ok' : 'no'}`}>
-              <span className="verdict">
-                {a.correct
-                  ? run.usedHint
-                    ? 'Right — but it came with a hint, so it will come round again.'
-                    : 'Correct'
-                  : wrongText()}
-              </span>
-              <span className="note">
-                <b>{explained.name}</b> — {explained.note}
-              </span>
-            </div>
-            <button className="primary" onClick={next} autoFocus>
-              {run.index + 1 >= run.questions.length ? 'See results' : 'Next'}
-            </button>
+            <Feedback correct={a.correct} title={a.correct ? (run.usedHint ? 'Correct, with a hint' : 'Correct') : 'Incorrect'}>
+              {a.correct && run.usedHint && <p>Answered with a hint, so this question will come up again soon.</p>}
+              {!a.correct && wrongText() && <p>{wrongText()}</p>}
+              <p>
+                <b>{explained.name}.</b> {explained.note}
+              </p>
+            </Feedback>
+            <ContinueButton last={run.index + 1 >= run.questions.length} onClick={next} />
           </>
         ) : (
           <>
-            {q.mode === 'find' && (
-              <button className="iconbtn" disabled={run.usedHint} onClick={() => setRun({ ...run, usedHint: true })}>
-                {run.usedHint
-                  ? `Hint: it is one of the ${TOPIC_LABELS[q.item.topic].toLowerCase()}${q.item.internal ? ', inside — walls turned down' : ''}`
-                  : 'Give me a hint'}
-              </button>
+            {q.mode === 'find' && run.usedHint && (
+              <HintNote>
+                It is one of the {TOPIC_LABELS[q.item.topic].toLowerCase()}
+                {q.item.internal ? ', inside the heart. The walls have been made see-through.' : '.'}
+              </HintNote>
             )}
-            <div className="hintline">
+            {q.mode === 'find' && (
+              <HintButton left={run.usedHint ? 0 : 1} total={1} onClick={() => setRun({ ...run, usedHint: true })} />
+            )}
+            <p className="faint small keyhint">
               {q.mode === 'find'
-                ? 'Turn it, cut it or see through it — then tap.'
+                ? 'Rotate, cut or make the walls see-through, then select the structure.'
                 : q.mode === 'slice'
-                  ? 'You can turn it, but the cut stays put.'
-                  : 'Pick one.'}
-            </div>
+                  ? 'You can rotate the heart, but the cut is fixed for this question.'
+                  : 'Choose an answer.'}
+              <span className="keysonly"> Press 1 to 4 to answer, Esc to end.</span>
+            </p>
           </>
         )}
-        <button className="iconbtn" onClick={onExit}>
-          End session
-        </button>
       </>
     );
   }
+
+  // Number keys answer, Enter continues, H takes the hint, Esc ends.
+  const choiceIds =
+    q && !run?.answered
+      ? q.mode === 'territory'
+        ? ARTERIES.map((x) => x.id)
+        : q.mode === 'slice'
+          ? q.choices.map((x) => x.id)
+          : q.mode === 'name'
+            ? q.choices!.map((x) => x.id)
+            : []
+      : [];
+  const rightKey = q ? (q.mode === 'territory' ? q.artery : q.mode === 'slice' ? q.slice.id : q.item.id) : '';
+  useSessionKeys({
+    onChoice: (i) => active && choiceIds[i] && answer(choiceIds[i] === rightKey, choiceIds[i]),
+    onNext: () => active && run?.answered && next(),
+    onHint: () => active && q?.mode === 'find' && run && !run.answered && setRun({ ...run, usedHint: true }),
+    onEnd: () => active && (run || flow) && onExit(),
+  });
 
   // On the quiz screen with nothing running — only a reload mid-quiz gets
   // here — offer to start one rather than show an empty panel.

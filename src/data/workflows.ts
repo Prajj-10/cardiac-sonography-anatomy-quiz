@@ -20,7 +20,7 @@ export const workflows: Workflow[] = [
     subtitle: 'Register the patient, scan, store, end the exam',
     machine: 'GE LOGIQ S8',
     intro:
-      'From an idle machine to a closed study. The view changes as you move between the touch panel and the control panel, exactly as your eyes would.',
+      'From an idle machine to a closed study. The view switches between the touch panel and the control panel as the procedure moves between them.',
     steps: [
       {
         diagramId: 'ge-logiq-touch-panel',
@@ -119,7 +119,7 @@ export const workflows: Workflow[] = [
       {
         diagramId: 'ge-logiq-touch-panel',
         regionId: 'end-exam',
-        prompt: 'Scanning is finished and everything is stored. One thing left — and it is the one people forget.',
+        prompt: 'Scanning is finished and everything is stored. One step remains, and it is often missed.',
         result:
           'The study is closed and committed. Skip this and the images are stored but the exam stays open, so the next patient\'s images join it and the study never reaches the archive as a finished thing.',
       },
@@ -131,12 +131,12 @@ export const workflows: Workflow[] = [
     name: 'GE LOGIQ S8 · proper shutdown',
     subtitle: 'Three steps, in this order',
     machine: 'GE LOGIQ S8',
-    intro: 'Short, and worth drilling because the wrong version of it risks the image database.',
+    intro: 'Short, but important: shutting down in the wrong order can damage the image database.',
     steps: [
       {
         diagramId: 'ge-logiq-touch-panel',
         regionId: 'end-exam',
-        prompt: 'The list is finished and you are shutting down. Do the thing that has to happen first.',
+        prompt: 'The worklist is finished and you are shutting down. Complete the step that must come first.',
         result: 'Exam closed. Never shut down with a study still open.',
       },
       {
@@ -166,7 +166,7 @@ export const workflows: Workflow[] = [
       {
         diagramId: 'affiniti-touchscreen',
         regionId: 'workflow-area',
-        prompt: 'A new patient. Start the study — the key you want is at one end of the top strip.',
+        prompt: 'A new patient has arrived. Start the study. The key is at one end of the top strip.',
         result:
           'The patient screen opens. Last name and first name are the minimum; tab moves between the fields.',
       },
@@ -208,7 +208,7 @@ export const workflows: Workflow[] = [
       {
         diagramId: 'affiniti-controls',
         regionId: 'soft-keys',
-        prompt: 'Before capturing a loop, set how long that loop should be. The control is a knob — which row?',
+        prompt: 'Before capturing a loop, set how long it should be. The control is one of the soft-key knobs.',
         result:
           'Loop Length is one of the soft keys; turn its knob to set the duration. How many beats is a departmental choice — three is common.',
         convention: true,

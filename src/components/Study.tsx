@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import type { Diagram, Region } from '../types';
 import { GROUP_LABELS } from '../types';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
 import { EchoCard } from './EchoCard';
 
-export function Study({ diagram }: { diagram: Diagram }) {
+/** Study a diagram: select any structure on the image, or from the list
+ *  beside it, to see its name and why it matters. The list is also the
+ *  keyboard and screen-reader route to every structure. */
+export function Study({ diagram, actions }: { diagram: Diagram; actions?: ReactNode }) {
   const [selected, setSelected] = useState<Region | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -13,56 +17,73 @@ export function Study({ diagram }: { diagram: Diagram }) {
   if (selected && !showAll) {
     for (const r of diagram.regions) states[r.id] = r.id === selected.id ? 'target' : 'muted';
   }
-
-  const labelled = showAll
-    ? diagram.regions.map((r) => r.id)
-    : selected
-      ? [selected.id]
-      : [];
+  const labelled = showAll ? diagram.regions.map((r) => r.id) : selected ? [selected.id] : [];
 
   return (
-    <div className="quiz">
-      <div className="stage">
-        <DiagramView
-          diagram={diagram}
-          states={states}
-          labelled={labelled}
-          labelSpace
-          zoomable
-          interactive
-          onPick={(id) => setSelected(diagram.regions.find((r) => r.id === id) ?? null)}
-        />
+    <div className="split">
+      <div className="split-main">
+        <div className={`stage${diagram.echo || diagram.image ? ' scan' : ''}`}>
+          <DiagramView
+            diagram={diagram}
+            states={states}
+            labelled={labelled}
+            labelSpace
+            zoomable
+            interactive
+            onPick={(id) => setSelected(diagram.regions.find((r) => r.id === id) ?? null)}
+          />
+        </div>
         <Credit diagram={diagram} />
       </div>
 
-      <div className="side">
-        <button className="iconbtn" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Hide all labels' : 'Label everything'}
-        </button>
+      <aside className="split-side">
+        {actions && <div className="stack">{actions}</div>}
 
-        <div className="panel">
+        <div className="card" aria-live="polite">
           {selected ? (
             <>
-              <div style={{ fontSize: 16, fontWeight: 650, marginBottom: 2 }}>{selected.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 10 }}>
+              <div className="eyebrow">
                 {GROUP_LABELS[selected.group]}
                 {selected.abbr ? ` · ${selected.abbr}` : ''}
               </div>
-              <div style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-dim)' }}>
-                {selected.note}
-              </div>
+              <h2 className="heading">{selected.name}</h2>
+              {selected.note && <p className="muted">{selected.note}</p>}
             </>
           ) : (
-            <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-dim)' }}>
+            <>
+              <h2 className="heading">About this view</h2>
               {diagram.echo && <EchoCard echo={diagram.echo} />}
-              {diagram.orientation}
-              <div style={{ marginTop: 12, color: 'var(--text-faint)' }}>
-                Tap any structure to name it and read why it matters.
-              </div>
-            </div>
+              <p className="muted">{diagram.orientation}</p>
+              <p className="faint small">Select any structure on the image or in the list below.</p>
+            </>
           )}
         </div>
-      </div>
+
+        <button className="opt" role="checkbox" aria-checked={showAll} onClick={() => setShowAll((v) => !v)}>
+          <span className="box" aria-hidden="true">
+            <Check />
+          </span>
+          Show all labels
+        </button>
+
+        <div className="card structures">
+          <div className="eyebrow">Structures ({diagram.regions.length})</div>
+          <ul>
+            {diagram.regions.map((r) => (
+              <li key={r.id}>
+                <button
+                  className="structbtn"
+                  aria-pressed={selected?.id === r.id}
+                  onClick={() => setSelected(selected?.id === r.id ? null : r)}
+                >
+                  {r.name}
+                  {r.abbr && <span className="faint"> {r.abbr}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
     </div>
   );
 }
