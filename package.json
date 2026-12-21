@@ -11,6 +11,7 @@
     "import:camus": "node scripts/import-camus.cjs",
     "deploy": "npm run build && wrangler deploy",
     "build:heart": "node scripts/build-heart.cjs",
+    "build:icons": "node scripts/build-icons.cjs",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {

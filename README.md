@@ -37,14 +37,15 @@ schedule that brings back what you miss.
 
 | | |
 |---|---|
-| **17 echo views** | Every view of a standard transthoracic study, grouped by acoustic window (parasternal, apical, subcostal), plus four illustrated plates. Each shows its probe position, marker direction and screen orientation. |
-| **Real practice** | *Find it* (select the structure) and *Name it* (choose from four). Wrong options are the structures people actually confuse, not random ones. Hints, a 90-second timed round, and a results screen that lets you redo the ones you missed. |
-| **Tests** | *Which view is this?*, *Identify the window*, *Label the view* (place every label), and *Match abbreviations*. |
-| **Review schedule** | Two correct in a row without a hint marks a structure mastered. Anything missed comes back first, then after 1, 3 and 7 days. |
-| **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes, see through the walls, and quiz on it, including which coronary artery supplies each wall. |
-| **Ultrasound consoles** | GE LOGIQ S8 and Philips Affiniti 70 drawn key by key: what each control does, which one fixes a given problem, and its counterpart on the other machine. Three step-by-step procedures. |
-| **Real scans** (optional) | Apical two- and four-chamber echoes from the CAMUS dataset, with a clinical expert's outlines as the answer key. |
-| **Built for everyone** | Keyboard shortcuts, screen-reader announcements, a list alternative to pointing, Atkinson Hyperlegible type, dark and light themes, and reduced motion respected. |
+| 🫀 **17 echo views** | Every view of a standard transthoracic study, grouped by acoustic window (parasternal, apical, subcostal), plus four illustrated plates. Each shows its probe position, marker direction and screen orientation. |
+| 🎯 **Real practice** | *Find it* (select the structure) and *Name it* (choose from four). Wrong options are the structures people actually confuse, not random ones. Hints, a 90-second timed round, and a results screen that lets you redo the ones you missed. |
+| 🧪 **Tests** | *Which view is this?*, *Identify the window*, *Label the view* (place every label), and *Match abbreviations*. |
+| 🔁 **Review schedule** | Two correct in a row without a hint marks a structure mastered. Anything missed comes back first, then after 1, 3 and 7 days. |
+| 🧊 **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes, see through the walls, and quiz on it, including which coronary artery supplies each wall. |
+| 🖥️ **Ultrasound consoles** | GE LOGIQ S8 and Philips Affiniti 70 drawn key by key: what each control does, which one fixes a given problem, and its counterpart on the other machine. Three step-by-step procedures. |
+| 🩻 **Real scans** (optional) | Apical two- and four-chamber echoes from the CAMUS dataset, with a clinical expert's outlines as the answer key. |
+| 📲 **Installs as an app** | On Android, iPhone, iPad, Mac, Windows, Linux and ChromeOS, with its own icon. Opens in its own window and works offline for anything opened before. |
+| ♿ **Built for everyone** | Keyboard shortcuts, screen-reader announcements, a list alternative to pointing, Atkinson Hyperlegible type, dark and light themes, and reduced motion respected. |
 
 The app has five sections: **Today**, **Learn**, **Practice**, **Scanning** and
 **Progress**. Every page has its own URL, so pages can be bookmarked and Back
@@ -127,7 +128,7 @@ mode, light (*Study*) in light mode. Open a section to see more.
 </details>
 
 <details>
-<summary><b>Dark and Light Themes</b></summary>
+<summary><b>Both themes side by side</b></summary>
 <br />
 
 <table>
@@ -247,6 +248,7 @@ keys or environment variables.
 | `npm run deploy` | Builds, then deploys to Cloudflare Workers with wrangler |
 | `npm run import:camus` | Downloads and imports real scans (see [Real scans](#real-scans-camus)) |
 | `npm run build:heart` | Rebuilds the 3D heart model (see [The 3D heart](#the-3d-heart)) |
+| `npm run build:icons` | Rebuilds the app icons in `public/icons/` (needs inkscape) |
 | `npm run screenshots` | Retakes the README screenshots (see [Screenshots script](#screenshots-script)) |
 
 ### Deploying
@@ -265,6 +267,27 @@ output directory `dist`, framework preset Vite. Set up a single-page-app
 fallback to `index.html` so reloading `/learn/view/echo-plax` works.
 
 ## Using the app
+
+### Install it
+
+Open **Progress › Settings › App**. Where the browser can install directly
+(Chrome, Edge, Samsung Internet and other Chromium browsers), there's an
+**Install app** button, also shown as an install icon next to the theme
+switch. Elsewhere, the section shows that browser's own steps:
+
+| Device | How |
+|---|---|
+| Android | **Install app** button, or browser menu › *Install app* / *Add to Home screen* |
+| iPhone and iPad | Share › *Add to Home Screen* (Safari, Chrome and other iOS browsers) |
+| Mac | **Install app** in Chrome or Edge, or *File › Add to Dock* in Safari |
+| Windows, Linux, ChromeOS | **Install app** in Chrome or Edge, or the install icon in the address bar |
+
+Firefox on a computer can't install web apps; open the site in another browser.
+Once installed, the app opens in its own window and anything you've opened
+before (pages, the 3D model, scans) works offline. New versions arrive the next
+time it opens with a connection.
+
+### Shortcuts and features
 
 | Key | Action |
 |---|---|
@@ -289,6 +312,10 @@ fallback to `index.html` so reloading `/learn/view/echo-plax` works.
 
 ```text
 ├── public/
+│   ├── manifest.webmanifest    App name, icons, shortcuts for installing
+│   ├── sw.js                   Service worker: offline use once installed
+│   ├── icons/                  App icons for every platform (npm run build:icons)
+│   ├── screenshots/            Shown in the browser's install dialog
 │   ├── models/heart.glb        3D heart (generated, committed)
 │   └── scans/                  CAMUS scan images (generated, gitignored)
 ├── scripts/                    Model builder, scan importer, artwork tools, screenshots
@@ -301,6 +328,7 @@ fallback to `index.html` so reloading `/learn/view/echo-plax` works.
     ├── quiz.ts                 Question picking, choices and ordering
     ├── storage.ts              Progress, review schedule and history (localStorage)
     ├── theme.ts · motion.ts    Theme setting and shared motion helpers
+    ├── install.ts              Install prompt, platform detection, offline worker
     ├── styles.css              Design tokens and all styles
     ├── pages/                  Today, Learn, ViewPage, Practice, Scanning, Progress
     ├── components/

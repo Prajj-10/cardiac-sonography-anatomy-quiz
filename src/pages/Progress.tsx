@@ -10,6 +10,7 @@ import { useTheme, type ThemePref } from '../theme';
 import { PageHeader, Section } from '../components/Shell';
 import { Ring } from '../components/session';
 import { HoldButton } from '../components/motion';
+import { InstallApp } from '../components/InstallApp';
 import { mastery } from './shared';
 import type { RegionGroup } from '../types';
 
@@ -143,6 +144,10 @@ export function ProgressPage({ ctx }: { ctx: AppContext }) {
               ))}
             </div>
             <p className="faint small">Scan room is dark, for dim rooms. Study is light. System follows your device.</p>
+          </fieldset>
+          <fieldset>
+            <legend className="eyebrow">App</legend>
+            <InstallApp />
           </fieldset>
           <fieldset>
             <legend className="eyebrow">Data</legend>

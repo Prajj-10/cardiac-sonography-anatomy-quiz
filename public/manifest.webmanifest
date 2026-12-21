@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "Cardiac anatomy drill",
+  "short_name": "Cardiac drill",
+  "description": "Learn the anatomy of every standard echo view, then test yourself: labelled views, real scans, a 3D heart and ultrasound consoles.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["education", "medical"],
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/monochrome-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    { "name": "Practice", "short_name": "Practice", "url": "/practice", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Learn the views", "short_name": "Learn", "url": "/learn", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "3D heart", "short_name": "3D heart", "url": "/learn/3d", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Progress", "short_name": "Progress", "url": "/progress", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/wide-today.jpg", "sizes": "1920x1200", "type": "image/jpeg", "form_factor": "wide", "label": "Today: continue, review what is due, and practise" },
+    { "src": "/screenshots/wide-question.jpg", "sizes": "1920x1200", "type": "image/jpeg", "form_factor": "wide", "label": "A question with the answer explained" },
+    { "src": "/screenshots/narrow-today.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Today on a phone" },
+    { "src": "/screenshots/narrow-question.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "A question on a phone" }
+  ]
+}

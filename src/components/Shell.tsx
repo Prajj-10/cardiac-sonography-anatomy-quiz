@@ -4,6 +4,7 @@ import { linkTo } from '../router';
 import { useTheme, type ThemePref } from '../theme';
 import { CustomIcon } from '../icons';
 import { hueStyle, type Hue } from '../content';
+import { InstallButton } from './InstallApp';
 
 const TABS = [
   { to: '/', label: 'Today', icon: House },
@@ -104,14 +105,17 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
               <span className="tablabel">{label}</span>
             </a>
           ))}
-          <button
-            className="iconbtn theme-toggle"
-            onClick={(e) => setTheme(nextTheme, e.currentTarget)}
-            aria-label={`Theme: ${THEME_INFO[theme].label}. Switch to ${THEME_INFO[nextTheme].label}`}
-            title={`Theme: ${THEME_INFO[theme].label}`}
-          >
-            <ThemeIcon key={theme} className="swap-in" aria-hidden="true" />
-          </button>
+          <div className="rail-tools">
+            <InstallButton />
+            <button
+              className="iconbtn theme-toggle"
+              onClick={(e) => setTheme(nextTheme, e.currentTarget)}
+              aria-label={`Theme: ${THEME_INFO[theme].label}. Switch to ${THEME_INFO[nextTheme].label}`}
+              title={`Theme: ${THEME_INFO[theme].label}`}
+            >
+              <ThemeIcon key={theme} className="swap-in" aria-hidden="true" />
+            </button>
+          </div>
         </nav>
       )}
 
@@ -122,13 +126,16 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
               <CustomIcon name="heart" size={24} />
               <span>Cardiac anatomy drill</span>
             </a>
-            <button
-              className="iconbtn theme-toggle"
-              onClick={(e) => setTheme(nextTheme, e.currentTarget)}
-              aria-label={`Theme: ${THEME_INFO[theme].label}. Switch to ${THEME_INFO[nextTheme].label}`}
-            >
-              <ThemeIcon key={theme} className="swap-in" aria-hidden="true" />
-            </button>
+            <div className="bar-tools">
+              <InstallButton />
+              <button
+                className="iconbtn theme-toggle"
+                onClick={(e) => setTheme(nextTheme, e.currentTarget)}
+                aria-label={`Theme: ${THEME_INFO[theme].label}. Switch to ${THEME_INFO[nextTheme].label}`}
+              >
+                <ThemeIcon key={theme} className="swap-in" aria-hidden="true" />
+              </button>
+            </div>
           </header>
         )}
         <main id="main" tabIndex={-1}>
