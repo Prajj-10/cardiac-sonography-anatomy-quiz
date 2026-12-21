@@ -1,380 +1,348 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="72" alt="" />
+
 # Cardiac anatomy drill
 
-A cardiac sonography anatomy quiz. Study each standard echo view with its
-labels, then practise finding and naming every structure, with a review
+**Learn the anatomy of every standard echo view, then test yourself until it sticks.**
+
+A study and quiz app for cardiac sonography: labelled echo views, real scans,
+a rotatable 3D heart, the ultrasound consoles you scan on, and a review
 schedule that brings back what you miss.
 
-The app has five sections:
+[![Live demo](https://img.shields.io/badge/live_demo-open_the_app-111214?style=for-the-badge)](https://cardiac-anatomy-quiz.in-progress.workers.dev)
 
-- **Today**: continue the last session, review what is due, practise weak
-  spots, or run 10 mixed questions.
-- **Learn**: the views grouped by acoustic window, the same structures grouped
-  by topic, the illustrated plates, the real scans and the 3D heart. A view's
-  page switches between the echo view, its illustration and its real scans.
-- **Practice**: practice by view, by topic or in review, plus the tests (*Which
-  view is this?*, *Identify the window*, *Label the view*, *Match
-  abbreviations*) and an optional 90-second timed round.
-- **Scanning**: the ultrasound consoles and the step-by-step procedures.
-- **Progress**: mastery by window and topic, session history, theme and reset.
+![React 19](https://img.shields.io/badge/React-19-3b82f6?style=flat-square&logo=react&logoColor=white)
+![TypeScript 6](https://img.shields.io/badge/TypeScript-6-2f74c0?style=flat-square&logo=typescript&logoColor=white)
+![Vite 8](https://img.shields.io/badge/Vite-8-7c5cff?style=flat-square&logo=vite&logoColor=white)
+![three.js](https://img.shields.io/badge/three.js-0.187-111214?style=flat-square&logo=threedotjs&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1f9d55?style=flat-square)](LICENSE)
 
-## The views
+[Features](#features) · [Screenshots](#screenshots) · [Version history](#version-history) ·
+[Getting started](#getting-started) · [Adding content](#adding-content) · [Credits](#credits-and-licences)
 
-| View | Structures | Covers |
-| --- | --- | --- |
-| Chest cross-section | 10 | Lungs, pericardium, ventricles, spine, sternum, descending aorta, oesophagus, and the parasternal window |
-| Four chamber | 14 | Both AV valves, both septa, all four chambers, the atrial and ventricular walls, apex, left pulmonary vein |
-| Parasternal long axis | 14 | RVOT through to the descending aorta — LVOT, aortic root, sinotubular junction, both mitral leaflets, pericardium |
-| Short axis · aortic valve | 10 | All three aortic cusps separately, RVOT, pulmonic valve, pulmonary trunk, both atria, the septum |
+<br />
 
-Optionally, real echocardiograms — see [Adding real scans](#adding-real-scans).
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/today-light.webp" />
+  <img src="docs/screenshots/today-dark.webp" alt="The Today page: continue the last session, structures due for review, weak spots, quick practice, and the three echo windows with mastery rings" width="900" />
+</picture>
 
-## The standard views, window by window
+</div>
 
-Seventeen more views follow a standard transthoracic study, one band per
-acoustic window. They are drawn the way they appear on the machine — a sector,
-blood black, myocardium mid-grey, valves bright — rather than as illustrations,
-so what you learn transfers to a real screen.
+---
 
-| Window | Views |
-| --- | --- |
-| Parasternal | PLAX · RV inflow · RV outflow · PSAX at the bifurcation, aortic valve, mitral valve, papillary muscles and apex |
-| Apical | A4C · A5C · A3C · A2C · apical long axis |
-| Subcostal | Subcostal 4C · IVC · SAX at the aortic valve · SAX at the mitral valve |
+## Features
 
-Each one carries what the worksheet header would: the **window**, where the
-**probe** sits, which way the **marker** points, and which view you rotate or
-tilt from to get there. That card sits above the notes in Study and in Setup.
-Every view also has an orientation compass in the corner, because a structure's
-position on screen only means something once you know which way up the image
-is — A3C and the apical long axis are the same plane, drawn mirrored, because
-the marker points the opposite way.
+| | |
+|---|---|
+| **17 echo views** | Every view of a standard transthoracic study, grouped by acoustic window (parasternal, apical, subcostal), plus four illustrated plates. Each shows its probe position, marker direction and screen orientation. |
+| **Real practice** | *Find it* (select the structure) and *Name it* (choose from four). Wrong options are the structures people actually confuse, not random ones. Hints, a 90-second timed round, and a results screen that lets you redo the ones you missed. |
+| **Tests** | *Which view is this?*, *Identify the window*, *Label the view* (place every label), and *Match abbreviations*. |
+| **Review schedule** | Two correct in a row without a hint marks a structure mastered. Anything missed comes back first, then after 1, 3 and 7 days. |
+| **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes, see through the walls, and quiz on it, including which coronary artery supplies each wall. |
+| **Ultrasound consoles** | GE LOGIQ S8 and Philips Affiniti 70 drawn key by key: what each control does, which one fixes a given problem, and its counterpart on the other machine. Three step-by-step procedures. |
+| **Real scans** (optional) | Apical two- and four-chamber echoes from the CAMUS dataset, with a clinical expert's outlines as the answer key. |
+| **Built for everyone** | Keyboard shortcuts, screen-reader announcements, a list alternative to pointing, Atkinson Hyperlegible type, dark and light themes, and reduced motion respected. |
 
-The wall names follow the AHA 17-segment model, so the same wall keeps its name
-from one view to the next: the septum in A4C is the *inferior* septum, in A3C
-the *anterior* septum, and the PSAX ring at the mitral, papillary and apical
-levels uses the same six labels throughout.
+The app has five sections: **Today**, **Learn**, **Practice**, **Scanning** and
+**Progress**. Every page has its own URL, so pages can be bookmarked and Back
+works. Progress is stored only in the browser.
 
-## The machines
+## Screenshots
 
-Knowing the anatomy is half of it; the other half is being able to drive the
-machine it appears on. Eight console views, drawn as original vector schematics:
+The desktop screenshots follow your GitHub theme: dark (*Scan room*) in dark
+mode, light (*Study*) in light mode. Open a section to see more.
 
-| View | Controls | Covers |
-| --- | --- | --- |
-| GE LOGIQ S8 · console | 26 | Every hard key — power, TGC, the mode row, the annotation cluster, trackball, freeze, store |
-| GE LOGIQ S8 · touch panel | 16 | Workflow column, probe slots, and the six touch-control idioms |
-| GE LOGIQ S8 · monitor | 10 | Header bar, image area, clipboard, trackball status readout |
-| Philips Affiniti 70 · control panel | 12 | The deck, grouped into the pods your hand actually learns |
-| Philips Affiniti 70 · soft keys & trackball | 13 | Both clusters key by key, plus the arbitration icon |
-| Philips Affiniti 70 · touch screen | 10 | Workflow area, tabs, controls, soft key strip |
-| Philips Affiniti 70 · image display | 5 | Patient bar, the three panes, status strip |
-| Philips Affiniti 70 · system | 11 | The cart — ports, ECG socket, cable hooks, brake |
+<details open>
+<summary><b>Desktop</b></summary>
+<br />
 
-**Three extra quiz modes** come with them. *What it does* highlights a control
-and offers four functions, one of them right. *Do the job* describes a
-situation — "the near field is washed out but the apex is too dark" — and you
-click the control that fixes it. *Other machine* highlights a control and asks
-for its counterpart on the other manufacturer's console, which is what makes
-moving between a GE and a Philips room survivable.
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/question-light.webp" />
+        <img src="docs/screenshots/question-dark.webp" alt="A Name it question on the parasternal long axis: the wrong pick in red, the right answer in green, and an explanation" />
+      </picture>
+      <p align="center"><sub><b>A question</b>: the wrong pick in red, the answer in green, and why it matters</sub></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/study-light.webp" />
+        <img src="docs/screenshots/study-dark.webp" alt="The PLAX view page with every structure labelled and the probe, window and marker card" />
+      </picture>
+      <p align="center"><sub><b>A view</b>: every structure labelled, with probe, window and marker</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/heart3d-light.webp" />
+        <img src="docs/screenshots/heart3d-dark.webp" alt="The 3D heart with the practice panel beside it" />
+      </picture>
+      <p align="center"><sub><b>3D heart</b>: rotate, cut along echo planes, and quiz on it</sub></p>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/console-light.webp" />
+        <img src="docs/screenshots/console-dark.webp" alt="The GE LOGIQ S8 console with every key labelled" />
+      </picture>
+      <p align="center"><sub><b>Consoles</b>: every key labelled, then drilled</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/learn-light.webp" />
+        <img src="docs/screenshots/learn-dark.webp" alt="The parasternal window page listing its eight views with mastery rings" />
+      </picture>
+      <p align="center"><sub><b>Learn</b>: views grouped by acoustic window</sub></p>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/progress-light.webp" />
+        <img src="docs/screenshots/progress-dark.webp" alt="The Progress page with overall mastery and bars by window and by topic" />
+      </picture>
+      <p align="center"><sub><b>Progress</b>: mastery by window and by topic</sub></p>
+    </td>
+  </tr>
+</table>
 
-A console has its own key legends printed on it, which hands you the answer
-when the question is *where* something is. Setup offers to **cover the legends
-while you answer**, restoring them the moment you commit — by then they teach
-rather than give the game away. It is on by default and switchable, because
-reading the legends is how you learn them in the first place.
+</details>
 
-**Three procedures** are drilled in order on the consoles themselves, under
-*Procedures* on the home screen: a full GE exam from registration to End Exam,
-a GE shutdown, and a full Philips exam. A wrong press names what you pressed
-and leaves you on the same step — in a procedure the point is to end up having
-done the right thing, not to have had a fair attempt at it. What gets recorded
-is how many wrong presses a run took, so a clean run is something to work
-towards.
+<details>
+<summary><b>Phone</b></summary>
+<br />
 
-Steps that are **local convention** rather than machine behaviour — which
-preset a department uses, how many beats a stored loop runs — are flagged as
-such during the drill and listed again at the end. Check those against your own
-protocol; they do not transfer between sites.
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/phone-today.webp" alt="Today on a phone, with the bottom tab bar" /><p align="center"><sub>Today</sub></p></td>
+    <td width="33%"><img src="docs/screenshots/phone-question.webp" alt="A question on the apical four chamber view on a phone" /><p align="center"><sub>A question on A4C</sub></p></td>
+    <td width="33%"><img src="docs/screenshots/phone-heart3d.webp" alt="The 3D heart on a phone" /><p align="center"><sub>3D heart</sub></p></td>
+  </tr>
+</table>
 
-### Drawing a console
+</details>
 
-The consoles are **not traced from photographs**. Manufacturer imagery is
-copyrighted, and a traced photo gives you hand-approximated hit boxes over
-pixels. Instead each console is *built* from geometry in
-`src/data/machines/`, using the helpers in `shapes.ts`:
+<details>
+<summary><b>Dark and Light Themes</b></summary>
+<br />
 
-```ts
-const FREEZE = { x: 828, y: 556, w: 86, h: 40 };
-// ...artwork and hit region both come from the same numbers
-{ d: rrect(FREEZE.x, FREEZE.y, FREEZE.w, FREEZE.h, 10), fill: 'var(--machine-key-live)' }
-```
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/question-dark.webp" alt="A question in the dark Scan room theme" /><p align="center"><sub><b>Scan room</b>: pitch black, for dim rooms</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/question-light.webp" alt="A question in the light Study theme" /><p align="center"><sub><b>Study</b>: light, for reading</sub></p></td>
+  </tr>
+</table>
 
-Two things fall out of that: a key's artwork and its hit region can never drift
-apart, and the bundle carries the numbers rather than thousands of characters
-of path data per console. Adding a console means one new file and one line in
-`src/data/machines/index.ts`.
+Echo views, scans and the 3D heart always sit on black, as they would on the
+machine. Answer colours mean only answers (amber for the question, green for
+correct, red for incorrect, blue for hints), and six muted identity colours
+tell windows, topics, tests and consoles apart.
 
-## The 3D heart
+</details>
 
-A rotatable heart, built from open anatomical meshes, at `/learn/3d`. Drag to
-rotate it, scroll or pinch to zoom, and select a structure to see its name and
-why it matters.
+## Version history
 
-- **Views**: front and back (matching the two textbook figures), left side,
-  right side, from the apex, and from above.
-- **Cuts** through the heart along the planes the echo views image — **PSAX**
-  (with a slider from the aortic valve down to the apex), **PLAX** and **A4C** —
-  so you can see the 3D structure a 2D view is a slice of. *Cut toward me*
-  slices away whatever faces you, at any angle.
-- **Walls** can be made see-through to show the valves, papillary muscles and
-  moderator band inside, and the **blood pools** can be shown as casts of the
-  chambers.
-- Groups (chambers, valves, papillary muscles, coronaries, great vessels…) can
-  be shown or hidden, and **Find a structure** jumps to any named part.
+<details open>
+<summary><b>v4 · Interface redesign</b> · December 2026 (current)</summary>
+<br />
 
-Tapping the ventricular wall highlights and names the AHA segment under your
-finger, so the 3D wall and the 2D wall labels use the same names.
+- Five sections (Today, Learn, Practice, Scanning, Progress) with a tab bar on
+  phones and a rail on wider screens, and a real URL for every page.
+- Dark *Scan room* and light *Study* themes, answer colours that only ever mean
+  answers, and identity colours for windows, topics and tests.
+- One question screen for every kind of question, with a three-step hint
+  ladder, keyboard shortcuts and screen-reader support.
+- New tests: *Which view is this?*, *Identify the window*, *Label the view*,
+  *Match abbreviations*, and a 90-second timed round.
+- Motion: the theme grows from its switch, the tab highlight glides, reset needs
+  a press and hold, and loading shows skeletons and a progress bar.
 
-### Quizzing on it
+The screenshots above are this version.
 
-*Practise on the 3D heart*, on the heart page, starts a session on the model
-itself at `/learn/3d/quiz`, so Back ends it rather than leaving the heart.
+</details>
 
-- **Find it** names a structure; rotate the heart, cut it or see through the
-  walls, and select it. A wrong selection is named and shown in red, the answer
-  in green. While the answer is shown the rest of the heart turns grey, so red
-  vessels are never mistaken for a wrong answer.
-- **Name it** turns the heart to face a highlighted structure and offers four
-  names. Distractors come from the same family first — the other two pulmonic
-  cusps before anything else. Something deep inside is shown **x-ray**: the
-  rest of the heart fades to a ghost and the camera closes in on it.
-- **Echo plane** cuts the heart along PLAX, A4C or one of the four PSAX
-  levels and asks which view it is. The cut controls are hidden while it is
-  asked.
-- **Blood supply** lights a wall segment and asks which coronary artery
-  usually supplies it. The anterolateral wall is left out on purpose: it is
-  shared between the LAD's diagonals and the circumflex.
+<details>
+<summary><b>v3 · 3D heart and the standard echo views</b> · 17 December 2026</summary>
+<br />
 
-Questions can be limited to chambers and walls, valves, great vessels, or the
-coronary circulation. Progress is kept the same way as on the 2D views —
-overdue things first, two correct in a row marks a structure mastered — and
-Progress shows how much of the heart is mastered.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history/v3-home.webp" alt="Version 3 home screen with the parasternal window band" /></td>
+    <td width="50%"><img src="docs/screenshots/history/v3-feature.webp" alt="Version 3 3D heart" /></td>
+  </tr>
+</table>
 
-**Trace the blood flow** is a drill: fourteen selections from the venae cavae to the
-aortic arch, each step asked without naming its answer ("which valve does it
-cross next?"). Incorrect selections are counted and the best run is kept, like the
-console procedures.
+- A rotatable 3D heart built from BodyParts3D, with cuts along the echo planes
+  and its own quiz (find, name, echo plane, blood supply, trace the blood flow).
+- Seventeen window-by-window echo views drawn the way the machine shows them,
+  with AHA 17-segment wall names.
 
-A tap counts what is *visible* under the finger. Through turned-down walls
-that can be several things, and any of them is a fair answer; the one named
-back is whichever the eye sees most of. If nothing solid is exactly under the
-tap — a leaflet seen edge-on — it looks a fingertip around it.
+</details>
 
-Three.js is loaded only when this screen is opened; the rest of the site does
-not pay for it.
+<details>
+<summary><b>v2 · Ultrasound consoles</b> · 21 September 2026</summary>
+<br />
 
-### Rebuilding the model
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history/v2-home.webp" alt="Version 2 home screen with the GE LOGIQ S8 consoles" /></td>
+    <td width="50%"><img src="docs/screenshots/history/v2-feature.webp" alt="Version 2 Other machine question on the GE console" /></td>
+  </tr>
+</table>
 
-`public/models/heart.glb` (0.5 MB) is generated, and checked in so the site
-builds without network access. To rebuild it:
+- Eight console views of the GE LOGIQ S8 and Philips Affiniti 70.
+- Three new question types: *What it does*, *Do the job* and *Other machine*.
+- Step-by-step procedure drills: a GE exam, a GE shutdown and a Philips exam.
 
-```bash
-npm run build:heart
-```
+</details>
 
-That downloads the 125 source meshes from BodyParts3D by byte range into
-`.bp3d-cache/` (about 2.6 MB, cached after the first run), or reads them from a
-folder with `--from DIR`. Two parts have no mesh in BodyParts3D and are
-**derived**:
+<details>
+<summary><b>v1 · First release</b> · 31 August 2026</summary>
+<br />
 
-- **Ventricular myocardium.** BodyParts3D models the cavities, not the wall
-  around them. The script voxelizes the cavities, grows a wall outward by
-  distance transform, calibrates its thickness against where the real coronary
-  arteries lie on its surface (LV ≈ 8 mm, RV ≈ 3 mm), and labels each point of
-  it with its AHA segment.
-- **Ligamentum arteriosum**, as a short cord from the pulmonary trunk to the
-  aortic arch.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/history/v1-home.webp" alt="Version 1 home screen with four illustrated views" /></td>
+    <td width="50%"><img src="docs/screenshots/history/v1-feature.webp" alt="Version 1 Find it question on the four chamber view" /></td>
+  </tr>
+</table>
 
-It checks its own output and stops rather than writing a wrong model — for
-instance if the posteromedial papillary muscle does not land in the inferior
-half of the short-axis ring.
+- Four illustrated views (chest cross-section, four chamber, PLAX, PSAX at the
+  aortic valve) with *Find it* and *Name it* questions and progress tracking.
+- The importer for real scans from the CAMUS dataset.
 
-## Artwork and licensing
+</details>
 
-The illustrations are by **Patrick J. Lynch** and **C. Carl Jaffe, MD** (Yale),
-used under **[CC BY 2.5](https://creativecommons.org/licenses/by/2.5/)**. The
-credit line under each diagram is part of that licence — leave it in place.
+## Getting started
 
-The 3D heart is built from **BodyParts3D, © The Database Center for Life
-Science**, licensed under
-**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. The ventricular
-myocardium and ligamentum arteriosum are derived from it for this app. The
-credit shows under the viewer.
-
-The window-by-window echo views and the consoles are original vector drawings
-made for this app.
-
-Around a hundred more cardiac plates from the same collection sit in
-[Category:Medical illustrations by Patrick Lynch](https://commons.wikimedia.org/wiki/Category:Medical_illustrations_by_Patrick_Lynch)
-on Wikimedia Commons, including subcostal and TEE views, the 17-segment model,
-and roughly forty pathology plates. Adding one is the workflow below.
-
-## How it works
-
-The artwork is the visible layer. Hit regions are separate, invisible paths
-derived from the illustration's own geometry with boolean operations, so a
-highlighted structure lines up with the drawing exactly instead of being a
-hand-traced approximation. Highlighting outlines that exact boundary in the
-answer's own colour (amber for the question, green for correct, red for
-incorrect) rather than washing it in a neutral tint, so on a crowded console you
-can see precisely which key is meant. Once an answer is shown, the artwork turns
-grey so that red always means incorrect, never an artery.
-
-**Labels are callouts**, the way an anatomical atlas sets them: the name sits
-in a gutter clear of the drawing and an arrow points to the structure. Each
-name is measured, wrapped, and stacked down whichever side of the frame its
-structure is nearest, with the columns rebalanced if one side fills up — so
-nothing overlaps even with twenty-six controls named at once. Screens that show
-labels reserve the gutters up front, so the drawing does not resize under you
-the moment an answer appears.
-
-**Five question types.** *Find it* names a structure and you select it; *Name
-it* outlines a structure and you choose from four options. Distractors are not
-random — each structure lists what it actually gets confused with, so the
-moderator band comes up against the papillary muscles rather than the aorta.
-The console views add *Function*, *Task* and *Other console*; a mode
-only appears on a view whose data can actually support it, so the echo views
-still offer two.
-
-**Every diagram zooms.** Pinch, drag, or use the buttons — up to six times, and
-the callouts scale with it. Several structures on an echo plate are smaller
-than a fingertip on a phone, so this is what makes them reliably tappable. A
-drag that crosses a structure pans rather than answering.
-
-**Every page has a URL.** `/learn/view/echo-plax`, `/practice/view/echo-a4c`,
-`/scanning/procedure/ge-shutdown` and so on can be bookmarked or shared, and the
-browser's Back button steps back through them. A running session is held in
-memory, so reloading it returns to where it was started.
-
-**Hints, keys and screen readers.** Each question has up to three hints: on a
-choice question each removes a wrong answer, on a find question they give the
-structure's group, then outline the candidates, then show the answer. Any hint
-means the answer does not count as known. On a keyboard, 1–4 answer, Enter
-continues, H shows a hint and Esc ends the session. Verdicts are announced, and
-find questions offer *Choose from a list instead* so they never require
-pointing.
-
-**Themes.** *Scan room* is pitch black, *Study* is white, and *System* follows
-the device. Echo views, scans and the 3D heart always sit on black, as on the
-machine. The interface chrome is monochrome. Colour does two separate jobs:
-answer colours (amber, green, red, sky blue, orange) only ever mark answers, and
-six muted identity colours (indigo, violet, orchid, teal, slate, grey, in
-`src/content.ts`) tell windows, topics, tests and consoles apart on cards,
-icons, rings and bars. Identity colours never appear inside a question. The type
-is Atkinson Hyperlegible, designed for low-vision readers.
-
-**What it remembers**, in `localStorage`, per structure and per view:
-
-- Two correct in a row marks a structure *solid*; the percentage on each card is
-  how many of that view's structures are solid.
-- Questions are ordered by how overdue they are — never seen first, then low
-  accuracy, then whatever has rested longest.
-- Taking a hint means the answer does not count, so it comes back round.
-- Answered structures come back for review: anything not yet correct twice in
-  a row, then after 1, 3 and 7 days.
-- The results screen offers to practise only the ones you missed, and every
-  finished session is listed in Progress.
-
-*Reset all progress* in Progress clears it.
-
-## Running it
+**You need:** [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (22 LTS recommended) and npm.
 
 ```bash
-npm install
+git clone https://github.com/Prajj-10/cardiac-sonography-anatomy-quiz.git
+```
+
+```bash
+cd cardiac-sonography-anatomy-quiz && npm install
 ```
 
 ```bash
 npm run dev
 ```
 
-## Deploying to Cloudflare Pages
+Open http://localhost:5173. That's the whole setup: no server, database, API
+keys or environment variables.
 
-It builds to plain static files — no server, no API, no environment variables.
+### Scripts
 
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **Framework preset:** Vite
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the dev server with hot reload |
+| `npm run build` | Type-checks, then builds static files into `dist/` |
+| `npm run preview` | Serves the built `dist/` locally, the way it will be deployed |
+| `npm run lint` | Lints with oxlint |
+| `npm run deploy` | Builds, then deploys to Cloudflare Workers with wrangler |
+| `npm run import:camus` | Downloads and imports real scans (see [Real scans](#real-scans-camus)) |
+| `npm run build:heart` | Rebuilds the 3D heart model (see [The 3D heart](#the-3d-heart)) |
+| `npm run screenshots` | Retakes the README screenshots (see [Screenshots script](#screenshots-script)) |
 
-Connect the repo in the Cloudflare dashboard and that is the whole
-configuration. Or push a build straight up:
+### Deploying
 
-```bash
-npm run build && npx wrangler pages deploy dist
-```
+The build is plain static files, so it runs on any static host.
 
-## Adding real scans
-
-Illustrations teach the layout; real scans teach you to find it in speckle and
-dropout. The [CAMUS dataset](https://www.creatis.insa-lyon.fr/Challenge/camus/)
-(CREATIS, Université de Lyon) is 500 patients of apical two- and four-chamber
-echoes, each with a **clinical expert's segmentation** of the LV cavity, the
-myocardium and the left atrium.
-
-Those expert contours become the hit regions, so the answers come from the
-cardiologist who drew them rather than from anybody guessing at a grainy still.
-
-The dataset is **not bundled** — it is CC BY-NC-SA 4.0, non-commercial. The
-training set's NIfTI files are served publicly, with no login, from the
-dataset's own [Human Heart Project](https://humanheart-project.creatis.insa-lyon.fr/)
-server, so the importer downloads directly:
+**Cloudflare Workers** (how the live demo is hosted): `wrangler.jsonc` serves
+`dist/` as static assets, and falls back to `index.html` so deep links work.
 
 ```bash
-npm run import:camus -- --patients 20 --views 4CH,2CH
+npm run deploy
 ```
 
-That fetches 20 patients (from `patient0001`), writes a PNG per frame into
-`public/scans/`, and writes a view module into `src/data/scans/`, which
-register themselves — the new views appear under "Real scans" on the home
-screen. Downloads are cached in `.camus-cache/`, so re-running with the same
-range doesn't refetch. Use `--start` to pick a different range, e.g.
-`--start 101 --patients 20` for patients 101–120.
+**Cloudflare Pages or any other static host:** build command `npm run build`,
+output directory `dist`, framework preset Vite. Set up a single-page-app
+fallback to `index.html` so reloading `/learn/view/echo-plax` works.
 
-All three folders (`public/scans/`, `src/data/scans/`, `.camus-cache/`) are
-gitignored, since the dataset is not ours to redistribute. If you deploy the
-scan views, the non-commercial term and the citation named on the CAMUS page
-apply to your site too.
+## Using the app
 
-If you already have a local copy of the mhd/raw or NIfTI release, point the
-importer at its `database` folder instead and it reads from disk:
+| Key | Action |
+|---|---|
+| <kbd>1</kbd>–<kbd>4</kbd> | Choose an answer |
+| <kbd>Enter</kbd> | Continue to the next question |
+| <kbd>H</kbd> | Show a hint |
+| <kbd>Esc</kbd> | End the session |
+| Hold <kbd>Space</kbd> | Confirm *Reset all progress* (or press and hold it) |
 
-```bash
-npm run import:camus -- /path/to/CAMUS/database --patients 3 --views 4CH,2CH
+- **Hints:** each question has up to three. On a choice question each removes a
+  wrong answer. On a find question they give the structure's group, then outline
+  the candidates, then show the answer. A hinted answer does not count as known.
+- **Zoom:** every image pinches, drags and zooms up to 6×, so small structures
+  are easy to select on a phone. A drag pans rather than answering.
+- **Without pointing:** find questions offer *Choose from a list instead*, and
+  verdicts are announced to screen readers.
+- **What's stored:** progress per structure and per view, session history and
+  the theme, all in `localStorage` on this device. *Reset all progress* in
+  Progress clears it.
+
+## Project structure
+
+```text
+├── public/
+│   ├── models/heart.glb        3D heart (generated, committed)
+│   └── scans/                  CAMUS scan images (generated, gitignored)
+├── scripts/                    Model builder, scan importer, artwork tools, screenshots
+├── docs/screenshots/           README images (npm run screenshots)
+└── src/
+    ├── App.tsx                 Route table
+    ├── router.ts               URLs, links and Back
+    ├── content.ts              Windows, topics, plates, consoles and identity colours
+    ├── practice.ts             Session builders and the tests registry
+    ├── quiz.ts                 Question picking, choices and ordering
+    ├── storage.ts              Progress, review schedule and history (localStorage)
+    ├── theme.ts · motion.ts    Theme setting and shared motion helpers
+    ├── styles.css              Design tokens and all styles
+    ├── pages/                  Today, Learn, ViewPage, Practice, Scanning, Progress
+    ├── components/
+    │   ├── Shell.tsx           Tab bar, rail, page header, cards
+    │   ├── session.tsx         Shared question-screen pieces
+    │   ├── Quiz.tsx            Question sessions on 2D views
+    │   ├── DiagramView.tsx     Draws a view: art, hit regions, callouts, zoom
+    │   ├── Heart3D.tsx         The 3D viewer (three.js, lazy-loaded)
+    │   ├── HeartQuiz.tsx       Quizzing on the 3D heart
+    │   ├── LabelAll.tsx · MatchPairs.tsx · Workflow.tsx   Tests and procedures
+    │   └── motion.tsx          Hold-to-confirm and progress buttons, skeletons
+    └── data/
+        ├── echo/               The window-by-window echo views and their shape helpers
+        ├── machines/           The consoles, built from geometry
+        ├── scans/              CAMUS views (generated, gitignored)
+        ├── heart3d.ts · heart3dQuiz.ts   3D heart parts and questions
+        ├── workflows.ts        Console procedures
+        └── *.ts                The four illustrated plates
 ```
 
-The importer parses NIfTI headers and gzip itself, encodes the PNGs with
-nothing but `zlib`, and pulls outlines off the expert masks by crack-following
-plus Douglas–Peucker — no dependencies, and the traced polygons come out
-within about 1% of the mask areas measured against the source segmentation.
+## Adding content
 
-## Adding or editing a view
-
-Everything is data. A view is one file in `src/data/` exporting a `Diagram`: a
-`viewBox`, an `art` layer of illustration paths, and a list of `Region`s. Each
-region carries an SVG path, a name, a group, and a sentence on why it matters —
-that sentence is what gets shown after every answer, right or wrong.
+Everything is data. A view is one file in `src/data/` that exports a `Diagram`:
+a `viewBox`, an `art` layer of illustration paths, and a list of `Region`s. Each
+region has an SVG path, a name, a group, and a sentence on why it matters,
+which is shown after every answer, right or wrong. New views get progress
+tracking, practice and tests without any new components.
 
 Regions are hit-tested in declaration order, last one wins, so small structures
-sitting inside larger ones must be declared after them. Labels place themselves
-at the point furthest inside each shape, so `label` only needs setting when you
-want the text outside the structure.
+inside larger ones must be declared after them. Labels place themselves at the
+point furthest inside each shape, so `label` only needs setting when the text
+should sit outside the structure.
 
-### Drawing an echo view
+<details>
+<summary><b>Drawing an echo view</b></summary>
+<br />
 
-The window-by-window views are not cut from artwork; they are built from shape
-helpers in `src/data/echo/`. `geom.ts` holds the sector and the primitives —
-smooth closed curves, bands of a given width along a line, rings and ring
-segments — and `build.ts` turns a list of parts into a `Diagram`. Each part is
-both the artwork and the hit region, painted in a fixed echo tone:
+The window-by-window views are built from shape helpers in `src/data/echo/`,
+not cut from artwork. `geom.ts` holds the sector and the primitives (smooth
+closed curves, bands of a given width along a line, rings and ring segments),
+and `build.ts` turns a list of parts into a `Diagram`. Each part is both the
+artwork and the hit region, painted in a fixed echo tone:
 
 ```ts
 { id: 'ias', name: 'Interatrial septum', group: 'septum', tone: 'muscle',
@@ -382,34 +350,43 @@ both the artwork and the hit region, painted in a fixed echo tone:
   d: band([[320, 358], [312, 420], [306, 462]], 8) },
 ```
 
-Notes shared between views live in `notes.ts`, and pieces that recur —
-the aortic valve's three cusps, the six-segment LV ring, the RV crescent — are
-in `shared.ts`, with a turn angle for views that show them rotated. A view file
-exports its list; `src/data/index.ts` gives the window its band.
+Notes shared between views live in `notes.ts`. Pieces that recur, such as the
+aortic valve's three cusps, the six-segment LV ring and the RV crescent, are in
+`shared.ts`, with a turn angle for views that show them rotated. A view file
+exports its list, and `src/data/index.ts` gives the window its band.
 
-### Building a view from an illustration
+Wall names follow the AHA 17-segment model, so a wall keeps its name from one
+view to the next: the septum in A4C is the *inferior* septum, in A3C the
+*anterior* septum.
 
-Four scripts do the work, all needing `inkscape` on the path:
+</details>
+
+<details>
+<summary><b>Building a view from an illustration</b></summary>
+<br />
+
+Four scripts do the work. All need `inkscape` on the path.
 
 ```bash
-node scripts/lynch-bbox.cjs art.svg              # what each path is, by bounding box
+node scripts/lynch-bbox.cjs art.svg
 ```
+
+Lists every path with its bounding box, to see what each one is.
 
 ```bash
 node scripts/lynch-explode.cjs art.svg out.png --grid --only 4,5
 ```
 
-Renders paths numbered and colour-coded over a coordinate grid, so you can see
-which path is which structure and read off the coordinates for cutter shapes.
+Renders paths numbered and colour-coded over a coordinate grid, to read off
+coordinates for cutter shapes.
 
 ```bash
 node scripts/lynch-cut.cjs art.svg spec.json regions.json
 ```
 
-Applies boolean operations to derive regions from the artwork's own paths. A
-spec entry names a starting shape and operations to apply — intersect the right
-heart's blood pool with a half-plane at the tricuspid annulus and you have the
-atrium and the ventricle as separate, exact regions:
+Derives regions from the artwork's own paths with boolean operations. Intersect
+the right heart's blood pool with a half-plane at the tricuspid annulus and you
+have the atrium and the ventricle as separate, exact regions:
 
 ```json
 { "id": "right-atrium", "from": { "path": 4 },
@@ -421,19 +398,221 @@ node scripts/lynch-verify.cjs art.svg regions.json out.png
 ```
 
 Overlays every region on the artwork in a different colour. Check this before
-writing any prose — it is where mistakes are obvious.
-
-Then write a meta file with the names, groups and notes, and assemble:
+writing any notes; mistakes are obvious here. Then write a meta file with the
+names, groups and notes, and assemble:
 
 ```bash
 node scripts/lynch-import.cjs art.svg regions.json meta.json src/data/newView.ts
 ```
 
-Add the export to `src/data/index.ts` and it appears on the home screen with its
-own progress tracking.
-
-### Previewing without the app
+Add the export to `src/data/index.ts`. To preview a view without the app:
 
 ```bash
 node scripts/render-diagram.cjs src/data/plax.ts plax /tmp/plax.png --highlight aortic-valve
 ```
+
+About a hundred more cardiac plates from the same collection are in
+[Category:Medical illustrations by Patrick Lynch](https://commons.wikimedia.org/wiki/Category:Medical_illustrations_by_Patrick_Lynch)
+on Wikimedia Commons, including subcostal and TEE views, the 17-segment model,
+and around forty pathology plates.
+
+</details>
+
+<details>
+<summary><b>Drawing a console</b></summary>
+<br />
+
+The consoles are **not traced from photographs**. Manufacturer imagery is
+copyrighted, and a traced photo gives rough hit boxes over pixels. Each console
+is built from geometry in `src/data/machines/` with the helpers in `shapes.ts`:
+
+```ts
+const FREEZE = { x: 828, y: 556, w: 86, h: 40 };
+// ...the artwork and the hit region both come from the same numbers
+{ d: rrect(FREEZE.x, FREEZE.y, FREEZE.w, FREEZE.h, 10), fill: 'var(--machine-key-live)' }
+```
+
+A key's artwork and its hit region can never drift apart, and the bundle holds
+the numbers rather than path data. Adding a console means one new file and one
+line in `src/data/machines/index.ts`. Procedures live in `src/data/workflows.ts`.
+Steps that are local convention rather than machine behaviour (which preset a
+department uses, how many beats a loop stores) are flagged as such during the
+drill.
+
+</details>
+
+<details>
+<summary id="the-3d-heart"><b>The 3D heart</b></summary>
+<br />
+
+`public/models/heart.glb` (0.5 MB) is generated, and committed so the site
+builds without network access. To rebuild it:
+
+```bash
+npm run build:heart
+```
+
+That downloads the 125 source meshes from BodyParts3D into `.bp3d-cache/`
+(about 2.6 MB, cached after the first run), or reads them from a folder with
+`--from DIR`. Two parts have no mesh in BodyParts3D and are **derived**:
+
+- **Ventricular myocardium.** BodyParts3D models the cavities, not the wall
+  around them. The script voxelizes the cavities, grows a wall outward by
+  distance transform, calibrates its thickness against where the coronary
+  arteries lie on its surface (LV about 8 mm, RV about 3 mm), and labels each
+  point with its AHA segment.
+- **Ligamentum arteriosum**, as a short cord from the pulmonary trunk to the
+  aortic arch.
+
+The script checks its own output and stops rather than writing a wrong model,
+for example if the posteromedial papillary muscle does not land in the inferior
+half of the short-axis ring. three.js loads only when the 3D page opens, so the
+rest of the app doesn't pay for it.
+
+</details>
+
+<details>
+<summary id="real-scans-camus"><b>Real scans (CAMUS)</b></summary>
+<br />
+
+The [CAMUS dataset](https://www.creatis.insa-lyon.fr/Challenge/camus/)
+(CREATIS, Université de Lyon) has 500 patients of apical two- and four-chamber
+echoes, each with a clinical expert's outline of the LV cavity, myocardium and
+left atrium. Those outlines become the hit regions, so the answers come from the
+cardiologist who drew them.
+
+The dataset is **not bundled**: it is CC BY-NC-SA 4.0, non-commercial. The
+importer downloads straight from the dataset's own
+[Human Heart Project](https://humanheart-project.creatis.insa-lyon.fr/) server:
+
+```bash
+npm run import:camus -- --patients 20 --views 4CH,2CH
+```
+
+That fetches 20 patients (from `patient0001`), writes a PNG per frame into
+`public/scans/` and a view module into `src/data/scans/`. The views appear under
+Learn › Real scans. Downloads are cached in `.camus-cache/`. Use `--start` to
+pick another range, for example `--start 101 --patients 20`. To read a local copy
+instead, pass its `database` folder:
+
+```bash
+npm run import:camus -- /path/to/CAMUS/database --patients 3 --views 4CH,2CH
+```
+
+All three folders are gitignored. If you deploy the scan views, the
+non-commercial term and the citation named on the CAMUS page apply to your site
+too. The importer has no dependencies: it parses NIfTI and gzip itself, encodes
+PNGs with `zlib`, and traces outlines that land within about 1% of the expert
+mask areas.
+
+</details>
+
+<details>
+<summary id="screenshots-script"><b>Screenshots script</b></summary>
+<br />
+
+`scripts/screenshots.mjs` takes every image in `docs/screenshots/` (apart from
+the version history). It serves a built copy of the app, drives a headless
+Firefox over WebDriver BiDi, and saves WebP. It needs Node 22+ and Firefox
+installed, and no other packages.
+
+```bash
+npm run build && npm run screenshots
+```
+
+```bash
+node scripts/screenshots.mjs --only question,heart3d
+```
+
+Each shot starts from the same demo progress, built from the app's own data, so
+the pages don't look empty. Pass `--demo off` for a clean slate. Build from a
+fresh clone so the gitignored CAMUS scans never appear in a published picture.
+
+</details>
+
+<details>
+<summary><b>Everything that's in the app</b></summary>
+<br />
+
+**Illustrated plates**
+
+| View | Structures | Covers |
+| --- | --- | --- |
+| Chest cross-section | 10 | Lungs, pericardium, ventricles, spine, sternum, descending aorta, oesophagus, and the parasternal window |
+| Four chamber | 14 | Both AV valves, both septa, all four chambers, the atrial and ventricular walls, apex, left pulmonary vein |
+| Parasternal long axis | 14 | RVOT through to the descending aorta: LVOT, aortic root, sinotubular junction, both mitral leaflets, pericardium |
+| Short axis · aortic valve | 10 | All three aortic cusps, RVOT, pulmonic valve, pulmonary trunk, both atria, the septum |
+
+**Echo views by window**
+
+| Window | Views |
+| --- | --- |
+| Parasternal | PLAX · RV inflow · RV outflow · PSAX at the bifurcation, aortic valve, mitral valve, papillary muscles and apex |
+| Apical | A4C · A5C · A3C · A2C · apical long axis |
+| Subcostal | Subcostal 4C · IVC · SAX at the aortic valve · SAX at the mitral valve |
+
+**Consoles**
+
+| View | Controls | Covers |
+| --- | --- | --- |
+| GE LOGIQ S8 · console | 26 | Every hard key: power, TGC, the mode row, annotation, trackball, freeze, store |
+| GE LOGIQ S8 · touch panel | 16 | Workflow column, probe slots, and the six touch-control types |
+| GE LOGIQ S8 · monitor | 10 | Header bar, image area, clipboard, trackball status |
+| Philips Affiniti 70 · control panel | 12 | The deck, grouped into the pods your hand learns |
+| Philips Affiniti 70 · soft keys and trackball | 13 | Both clusters key by key, plus the arbitration icon |
+| Philips Affiniti 70 · touch screen | 10 | Workflow area, tabs, controls, soft key strip |
+| Philips Affiniti 70 · image display | 5 | Patient bar, the three panes, status strip |
+| Philips Affiniti 70 · system | 11 | The cart: ports, ECG socket, cable hooks, brake |
+
+**Question types**
+
+| Type | Where | What you do |
+|---|---|---|
+| Find it | Views, scans, 3D heart | Select the named structure |
+| Name it | Views, scans, 3D heart | Choose the outlined structure's name from four |
+| What it does | Consoles | Choose the highlighted control's function |
+| Do the job | Consoles | Select the control that fixes a described problem |
+| Other machine | Consoles | Choose the same control on the other manufacturer's console |
+| Echo plane | 3D heart | Name the echo view a cut through the heart shows |
+| Blood supply | 3D heart | Name the coronary artery that supplies a highlighted wall |
+
+**Procedures:** a full GE exam from registration to End Exam, a GE shutdown, a
+full Philips exam, and tracing the blood flow through the 3D heart. A wrong
+press names what you pressed and keeps you on the step; the best run is kept.
+
+</details>
+
+## Credits and licences
+
+| What | By | Licence |
+|---|---|---|
+| The app's code | Prajjwal Veer Basnet | [MIT](LICENSE) |
+| Illustrated plates | Patrick J. Lynch and C. Carl Jaffe, MD (Yale) | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/) |
+| 3D heart meshes | [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), © The Database Center for Life Science. Ventricular myocardium and ligamentum arteriosum derived for this app | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Real scans (optional, not bundled) | [CAMUS](https://www.creatis.insa-lyon.fr/Challenge/camus/), CREATIS, Université de Lyon | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| Echo views and console drawings | Original vector drawings made for this app | MIT, with the code |
+| Typefaces | [Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/), Braille Institute | [SIL OFL 1.1](https://openfontlicense.org/) |
+| Icons | [Lucide](https://lucide.dev/) | ISC |
+| 3D rendering | [three.js](https://threejs.org/) | MIT |
+
+The credit line under each illustration and under the 3D viewer is part of
+its CC BY licence, so leave it in place. GE LOGIQ and Philips Affiniti are
+trademarks of their owners. This app is not affiliated with or endorsed by
+either company.
+
+This app is a study aid, not a medical device or a substitute for clinical
+training and supervision.
+
+## License
+
+The source code is released under the [MIT License](LICENSE). The third-party
+artwork, model and scans keep their own licences, listed above.
+
+---
+
+<div align="center">
+
+Made by Prajj, for Deepti ❤️<br />
+<sub><code>Built with Claude Opus 5.5</code></sub>
+
+</div>
