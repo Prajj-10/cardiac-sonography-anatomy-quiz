@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, CalendarCheck, Play, Shuffle, TrendingDown } from
 import type { AppContext } from '../App';
 import { linkTo } from '../router';
 import { loadResume, loadSessions } from '../storage';
-import { dueUnitCount, quickSession, reviewSession, weakSession, weakUnits } from '../practice';
+import { dueUnitCount, quickSession, reviewSession, weakItems, weakSession } from '../practice';
 import { hueStyle, windows } from '../content';
 import { CustomIcon } from '../icons';
 import { LinkCard, PageHeader, Section } from '../components/Shell';
@@ -13,8 +13,10 @@ import { Ring } from '../components/session';
 export function Today({ ctx }: { ctx: AppContext }) {
   const { stats } = ctx;
   const due = useMemo(() => dueUnitCount(stats), [stats]);
-  const weak = useMemo(() => weakUnits(stats), [stats]);
-  const resume = loadResume();
+  // The 3D heart has its own practice screen, so it is left out here.
+  const weak = useMemo(() => weakItems(stats).filter((w) => w.kind !== 'heart'), [stats]);
+  // A session started from Today needs no way back to Today.
+  const resume = [loadResume()].find((r) => r && r.path !== '/');
   const recent = loadSessions().slice(-3).reverse();
   const started = Object.keys(stats).length > 0;
 
@@ -61,8 +63,10 @@ export function Today({ ctx }: { ctx: AppContext }) {
             <TrendingDown aria-hidden="true" className="action-icon" />
             <div>
               <div className="eyebrow">Needs practice</div>
-              <h2 className="cardtitle">{weak.map((u) => u.region.name).slice(0, 3).join(', ')}</h2>
-              <p className="cardmeta">The structures you miss most often. Practise these {weak.length}.</p>
+              <h2 className="cardtitle">{weak.map((w) => w.name).slice(0, 3).join(', ')}</h2>
+              <p className="cardmeta">
+                What you miss most often. Practise {weak.length > 10 ? 'the worst 10' : weak.length === 1 ? 'it' : `these ${weak.length}`}.
+              </p>
             </div>
             <ArrowRight aria-hidden="true" className="faint" />
           </button>

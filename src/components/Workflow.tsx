@@ -5,6 +5,7 @@ import { recordWorkflowRun } from '../storage';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
 import { CautionNote, ContinueButton, Feedback, Prompt, SessionBar, useSessionKeys, type Outcome } from './session';
+import { ReportLink } from './ReportProblem';
 import { Eye } from 'lucide-react';
 
 interface Props {
@@ -130,6 +131,16 @@ export function Workflow({ workflow, onStatsChange, onDone, onQuit }: Props) {
                 </CautionNote>
               )}
               <ContinueButton last={isLast} label={isLast ? 'Finish' : 'Next step'} onClick={advance} />
+              <ReportLink
+                block
+                label="Report a problem with this step"
+                context={{
+                  where: `${workflow.name} · step ${index + 1} of ${workflow.steps.length}`,
+                  question: step.prompt,
+                  answer: answerName,
+                  ref: `workflow:${workflow.id}/${index + 1}:${step.regionId}`,
+                }}
+              />
             </>
           ) : (
             <>

@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import type { Diagram, Region } from '../types';
 import { GROUP_LABELS } from '../types';
 import { DiagramView, type RegionState } from './DiagramView';
+import { ReportLink } from './ReportProblem';
 import { Credit } from './Credit';
 import { EchoCard } from './EchoCard';
 
@@ -10,7 +11,12 @@ import { EchoCard } from './EchoCard';
  *  beside it, to see its name and why it matters. The list is also the
  *  keyboard and screen-reader route to every structure. */
 export function Study({ diagram, actions }: { diagram: Diagram; actions?: ReactNode }) {
-  const [selected, setSelected] = useState<Region | null>(null);
+  // `?s=<region id>` opens the view with that structure selected, which is
+  // how Weak spots links to the thing to study.
+  const [selected, setSelected] = useState<Region | null>(() => {
+    const id = new URLSearchParams(window.location.search).get('s');
+    return diagram.regions.find((r) => r.id === id) ?? null;
+  });
   const [showAll, setShowAll] = useState(false);
 
   const states: Record<string, RegionState> = {};
@@ -83,6 +89,16 @@ export function Study({ diagram, actions }: { diagram: Diagram; actions?: ReactN
             ))}
           </ul>
         </div>
+
+        <ReportLink
+          block
+          label={selected ? `Report a problem with ${selected.abbr ?? 'this structure'}` : 'Report a problem with this view'}
+          context={{
+            where: `Learn · ${diagram.name}`,
+            question: selected ? `Structure: ${selected.name}` : undefined,
+            ref: `learn:${diagram.id}${selected ? `/${selected.id}` : ''}`,
+          }}
+        />
       </aside>
     </div>
   );

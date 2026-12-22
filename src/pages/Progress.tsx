@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Moon, Sun, SunMoon, Trash2 } from 'lucide-react';
 import type { AppContext } from '../App';
 import { linkTo } from '../router';
-import { loadSessions, masteryOf, resetProgress } from '../storage';
+import { loadSessions, loadStats, loadWorkflowStats, masteryOf, resetProgress } from '../storage';
 import { hueStyle, plates, TOPICS, topicLabel, topicUnits, windows, type Hue } from '../content';
 import { ALL_HEART_UNIT_IDS, HEART_DIAGRAM_ID } from '../data/heart3dQuiz';
 import { workflows } from '../data/workflows';
@@ -11,6 +11,10 @@ import { PageHeader, Section } from '../components/Shell';
 import { Ring } from '../components/session';
 import { HoldButton } from '../components/motion';
 import { InstallApp } from '../components/InstallApp';
+import { AppVersion } from '../components/UpdateNotice';
+import { BackupRestore } from '../components/Backup';
+import { OfflineCopy } from '../components/OfflineCopy';
+import { ReportLink } from '../components/ReportProblem';
 import { mastery } from './shared';
 import type { RegionGroup } from '../types';
 
@@ -133,7 +137,7 @@ export function ProgressPage({ ctx }: { ctx: AppContext }) {
 
       <Section title="Settings">
         <div className="card setup">
-          <fieldset>
+          <fieldset id="settings-theme">
             <legend className="eyebrow">Theme</legend>
             <div className="seg" role="radiogroup" aria-label="Theme">
               {THEMES.map(({ id, label, Icon }) => (
@@ -145,13 +149,34 @@ export function ProgressPage({ ctx }: { ctx: AppContext }) {
             </div>
             <p className="faint small">Scan room is dark, for dim rooms. Study is light. System follows your device.</p>
           </fieldset>
-          <fieldset>
+          <fieldset id="settings-app">
             <legend className="eyebrow">App</legend>
             <InstallApp />
+            <AppVersion />
+            <OfflineCopy />
           </fieldset>
-          <fieldset>
-            <legend className="eyebrow">Data</legend>
-            <p className="faint small">Progress is stored only in this browser.</p>
+          <fieldset id="settings-feedback">
+            <legend className="eyebrow">Feedback</legend>
+            <p className="muted small">
+              Found a wrong answer, a misplaced outline or something that doesn't work? Reports go straight to the developer. Every question
+              also has its own report link once you've answered it.
+            </p>
+            <div>
+              <ReportLink context={{ where: 'Settings (general report)' }} />
+            </div>
+          </fieldset>
+          <fieldset id="settings-progress">
+            <legend className="eyebrow">Your progress</legend>
+            <BackupRestore
+              onRestored={() => {
+                ctx.setStats(loadStats());
+                ctx.setFlowStats(loadWorkflowStats());
+                setSessions(loadSessions().slice().reverse());
+              }}
+            />
+          </fieldset>
+          <fieldset id="settings-reset">
+            <legend className="eyebrow">Reset</legend>
             <HoldButton
               doneLabel="Progress reset"
               hint="Press and hold to confirm. This deletes every score and session on this device and cannot be undone."

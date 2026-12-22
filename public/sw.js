@@ -34,6 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Always from the network: the update check, the offline file list and
+  // the report endpoint.
+  if (url.pathname === '/version.json' || url.pathname === '/offline-manifest.json' || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') event.respondWith(page(request));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(request));

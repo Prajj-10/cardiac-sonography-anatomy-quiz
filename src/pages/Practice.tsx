@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarCheck, Check, Eye, Link2, PenLine, Play, Shuffle, Timer } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarCheck, Check, ClipboardCheck, Eye, Link2, PenLine, Play, Shuffle, Timer, TrendingDown } from 'lucide-react';
 import type { AppContext } from '../App';
 import type { QuizMode, RegionGroup } from '../types';
 import { GROUP_LABELS } from '../types';
@@ -16,6 +16,7 @@ import {
   testSession,
   TESTS,
   topicSession,
+  weakItems,
   viewSession,
   type PracticeTest,
 } from '../practice';
@@ -39,6 +40,7 @@ const TEST_ICONS: Record<PracticeTest['icon'], React.ReactNode> = {
 export function PracticeHome({ ctx }: { ctx: AppContext }) {
   const { stats } = ctx;
   const due = useMemo(() => dueUnitCount(stats), [stats]);
+  const weak = useMemo(() => weakItems(stats).length, [stats]);
   return (
     <div className="page">
       <PageHeader title="Practice" lede="Choose what to practise. Every answer updates your progress and review schedule." />
@@ -62,6 +64,24 @@ export function PracticeHome({ ctx }: { ctx: AppContext }) {
           </div>
           <ArrowRight aria-hidden="true" className="faint" />
         </button>
+        <a className="card action" style={hueStyle('orchid')} {...linkTo('/practice/weak')}>
+          <TrendingDown aria-hidden="true" className="action-icon" />
+          <div>
+            <div className="eyebrow">Weak spots</div>
+            <h2 className="cardtitle">{weak === 0 ? 'No weak spots yet' : `${weak} to work on`}</h2>
+            <p className="cardmeta">What you miss most often, worst first, with a link to study each one.</p>
+          </div>
+          <ArrowRight aria-hidden="true" className="faint" />
+        </a>
+        <a className="card action" style={hueStyle('indigo')} {...linkTo('/practice/exam')}>
+          <ClipboardCheck aria-hidden="true" className="action-icon" />
+          <div>
+            <div className="eyebrow">Mock exam</div>
+            <h2 className="cardtitle">20, 40 or 60 questions</h2>
+            <p className="cardmeta">Timed, no marking until you submit, then a score by window.</p>
+          </div>
+          <ArrowRight aria-hidden="true" className="faint" />
+        </a>
       </div>
 
       <Section title="Tests">

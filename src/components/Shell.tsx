@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronRight, House, Monitor, Moon, Sun, SunMoon, Target } from 'lucide-react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, ChartNoAxesColumn, ChevronRight, House, Monitor, Moon, Search, Sun, SunMoon, Target } from 'lucide-react';
 import { linkTo } from '../router';
 import { useTheme, type ThemePref } from '../theme';
 import { CustomIcon } from '../icons';
 import { hueStyle, type Hue } from '../content';
 import { InstallButton } from './InstallApp';
+import { UpdateNotice } from './UpdateNotice';
+import { SearchDialog, useSearchShortcut } from './Search';
 
 const TABS = [
   { to: '/', label: 'Today', icon: House },
@@ -84,6 +86,15 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
   const current = activeTab(path);
   const nextTheme = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length];
   const ThemeIcon = THEME_INFO[theme].Icon;
+  // Search is open when this is not undefined; it holds the button it opened
+  // from, if any, for the opening animation.
+  const [searchFrom, setSearchFrom] = useState<HTMLElement | null | undefined>(undefined);
+  const railSearch = useRef<HTMLButtonElement>(null);
+  const openFromKeys = useCallback(() => {
+    const rail = railSearch.current;
+    setSearchFrom(rail && rail.offsetParent ? rail : null);
+  }, []);
+  useSearchShortcut(!immersive && searchFrom === undefined, openFromKeys);
 
   return (
     <div className={`shell${immersive ? ' immersive' : ''}`}>
@@ -96,6 +107,21 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
             <CustomIcon name="heart" size={26} />
             <span>Cardiac anatomy drill</span>
           </a>
+          <button
+            ref={railSearch}
+            type="button"
+            className="tab railsearch"
+            onClick={(e) => setSearchFrom(e.currentTarget)}
+            aria-keyshortcuts="/ Control+K Meta+K"
+          >
+            <span className="pill">
+              <Search aria-hidden="true" />
+            </span>
+            <span className="tablabel">Search</span>
+            <kbd className="kbd" aria-hidden="true">
+              /
+            </kbd>
+          </button>
           <Glide current={current} />
           {TABS.map(({ to, label, icon: Icon }) => (
             <a key={to} className="tab" {...linkTo(to)} aria-current={current === to ? 'page' : undefined}>
@@ -127,6 +153,9 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
               <span>Cardiac anatomy drill</span>
             </a>
             <div className="bar-tools">
+              <button className="iconbtn" onClick={(e) => setSearchFrom(e.currentTarget)} aria-label="Search">
+                <Search aria-hidden="true" />
+              </button>
               <InstallButton />
               <button
                 className="iconbtn theme-toggle"
@@ -147,7 +176,10 @@ export function Shell({ path, immersive, children }: { path: string; immersive: 
             <p className="footer-credit">Built with Claude Opus 5.5</p>
           </footer>
         )}
+        <UpdateNotice hidden={immersive} />
       </div>
+
+      {searchFrom !== undefined && !immersive && <SearchDialog origin={searchFrom} onClose={() => setSearchFrom(undefined)} />}
 
       {!immersive && (
         <nav className="tabbar" aria-label="Main">

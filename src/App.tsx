@@ -15,6 +15,8 @@ import { ViewPage } from './pages/ViewPage';
 import { PracticeHome, TestSetup, ViewSetup } from './pages/Practice';
 import { ProcedurePage, ScanningHome } from './pages/Scanning';
 import { ProgressPage } from './pages/Progress';
+import { WeakSpotsPage } from './pages/WeakSpots';
+import { ExamRun, ExamSetup, type ExamConfig } from './pages/Exam';
 import { NotFound } from './pages/NotFound';
 import { Heart3DSkeleton } from './components/motion';
 
@@ -46,6 +48,7 @@ export default function App() {
   const [stats, setStats] = useState<Record<string, RegionStats>>(() => loadStats());
   const [flowStats, setFlowStats] = useState<Record<string, WorkflowStats>>(() => loadWorkflowStats());
   const [session, setSession] = useState<ActiveSession | null>(null);
+  const [exam, setExam] = useState<{ config: ExamConfig; run: number } | null>(null);
 
   const ctx: AppContext = {
     stats,
@@ -104,6 +107,29 @@ export default function App() {
       </Suspense>
     );
   } else if (path === '/practice') page = <PracticeHome ctx={ctx} />;
+  else if (path === '/practice/exam') {
+    page = (
+      <ExamSetup
+        onStart={(config) => {
+          setExam({ config, run: Date.now() });
+          navigate('/practice/exam/run');
+        }}
+      />
+    );
+  } else if (path === '/practice/exam/run') {
+    immersive = true;
+    page = exam ? (
+      <ExamRun
+        key={exam.run}
+        config={exam.config}
+        ctx={ctx}
+        onExit={() => navigate('/practice', { replace: true })}
+        onAgain={() => setExam({ ...exam, run: Date.now() })}
+      />
+    ) : (
+      <Redirect to="/practice/exam" />
+    );
+  }
   else if ((m = match('/practice/view/:id', path))) page = <ViewSetup ctx={ctx} id={m.id} />;
   else if ((m = match('/scanning/console/:id', path))) page = <ViewSetup ctx={ctx} id={m.id} />;
   else if ((m = match('/practice/label/:id', path))) {
@@ -123,6 +149,7 @@ export default function App() {
     immersive = true;
     page = <ProcedurePage ctx={ctx} id={m.id} />;
   } else if (path === '/progress') page = <ProgressPage ctx={ctx} />;
+  else if (path === '/practice/weak') page = <WeakSpotsPage ctx={ctx} />;
   else page = <NotFound />;
 
   return (

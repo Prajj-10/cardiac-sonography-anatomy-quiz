@@ -25,6 +25,8 @@ export function squash(el: Element) {
 const TOGGLES = '.opt, .seg button, .theme-toggle';
 export function installToggleSquash() {
   document.addEventListener('click', (e) => {
+    // A click on a label also clicks its input; squash once, for the label.
+    if ((e.target as Element | null)?.tagName === 'INPUT') return;
     const el = (e.target as Element | null)?.closest?.(TOGGLES);
     if (el && !(el as HTMLButtonElement).disabled) squash(el);
   });

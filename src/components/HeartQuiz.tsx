@@ -12,6 +12,7 @@ import {
   useSessionKeys,
   type Outcome,
 } from './session';
+import { ReportLink, promptText } from './ReportProblem';
 import { recordSession } from '../storage';
 import { ProgressButton } from './motion';
 import { priority } from '../quiz';
@@ -34,6 +35,7 @@ import {
   itemById,
   keyName,
   segKey,
+  unitName,
   type ArteryId,
   type CutMode,
   type HeartItem,
@@ -156,12 +158,6 @@ function buildRun(modes: HeartMode[], topics: Topic[], length: number, only?: st
     const unit = ordered[i % ordered.length];
     return questionFor(unit.id, unit.modes[Math.floor(Math.random() * unit.modes.length)]);
   });
-}
-
-function unitName(unit: string): string {
-  if (unit.startsWith('slice:')) return SLICES.find((s) => `slice:${s.id}` === unit)?.name ?? unit;
-  if (unit.startsWith('territory:')) return `Blood supply · ${keyName(segKey(unit.slice('territory:'.length)))}`;
-  return itemById.get(unit)?.name ?? unit;
 }
 
 /** "the left atrium", but "the LAD" reads fine too — every 3D name is a
@@ -575,6 +571,17 @@ export function useHeartQuiz({ active, ready, progress, onStart, onExit, onStats
               </p>
             </Feedback>
             <ContinueButton last={run.index + 1 >= run.questions.length} onClick={next} />
+            <ReportLink
+              block
+              label="Report a problem with this question"
+              context={() => ({
+                where: `3D heart · ${MODE_LABELS[q.mode]}`,
+                question: promptText(),
+                answer: explained.name,
+                picked: a.picked ? (q.mode === 'find' ? keyName(a.picked) : choiceList.find((c) => c.id === a.picked)?.name) : undefined,
+                ref: `3d-${q.mode}:${rightId || explained.name}`,
+              })}
+            />
           </>
         ) : (
           <>

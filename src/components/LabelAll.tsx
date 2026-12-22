@@ -5,6 +5,7 @@ import { recordAttempt, recordSession } from '../storage';
 import { shuffle } from '../quiz';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
+import { ReportLink } from './ReportProblem';
 import { Prompt, ResultsPanel, SessionBar, type MissedItem, type Outcome } from './session';
 
 /** Place every label on a view, in any order. A label placed first time
@@ -191,6 +192,15 @@ function Board({
               {revealed.includes(selected) ? 'Shown in amber. Select it to place it.' : 'Show where it is'}
             </button>
           )}
+          <ReportLink
+            block
+            label="Report a problem with this view"
+            context={() => ({
+              where: `Label the view · ${diagram.name}`,
+              question: selectedName ? `Placing: ${selectedName}` : undefined,
+              ref: `label-all:${diagram.id}${selected ? `/${selected}` : ''}`,
+            })}
+          />
         </div>
       </div>
     </div>

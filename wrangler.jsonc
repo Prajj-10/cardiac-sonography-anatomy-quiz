@@ -3,11 +3,33 @@
   // Change this if you want a different *.workers.dev subdomain.
   "name": "cardiac-anatomy-quiz",
   "compatibility_date": "2026-08-31",
-  // Pure static site — Vite's build output, served directly with no Worker
-  // code. "not_found_handling: single-page-application" makes deep links
-  // (e.g. reloading mid-quiz) fall back to index.html instead of 404ing.
+  // A small Worker that only answers /api/* (problem reports). Everything
+  // else is Vite's build output, served straight from the files without
+  // starting the Worker. "single-page-application" makes deep links (e.g.
+  // reloading mid-quiz) fall back to index.html instead of 404ing.
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Problem reports. The first `npm run deploy` creates this database in
+  // your Cloudflare account; the Worker creates its table on first use.
+  // Read reports with `npm run reports`.
+  "d1_databases": [
+    {
+      "binding": "REPORTS",
+      "database_name": "cardiac-anatomy-quiz-reports"
+    }
+  ],
+  // At most 10 reports a minute from one address.
+  "ratelimits": [
+    {
+      "name": "REPORT_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": true }
 }

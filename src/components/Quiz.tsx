@@ -8,6 +8,7 @@ import { seenInFor } from '../content';
 import type { SessionSpec } from '../practice';
 import { DiagramView, type RegionState } from './DiagramView';
 import { Credit } from './Credit';
+import { ReportLink, promptText } from './ReportProblem';
 import {
   ChoiceList,
   ContinueButton,
@@ -292,6 +293,17 @@ function Runner({
                 </p>
               </Feedback>
               <ContinueButton last={index + 1 >= questions.length} onClick={next} />
+              <ReportLink
+                block
+                label="Report a problem with this question"
+                context={() => ({
+                  where: `${spec.title} · ${q.diagram.name}${q.kind === 'region' ? ` · ${MODE_INFO[q.mode].label}` : ''}`,
+                  question: promptText(),
+                  answer: explained(q).name,
+                  picked: pickedName(q, answered.picked),
+                  ref: q.kind === 'pick' ? `${q.test}:${q.stat.diagramId}/${q.stat.regionId}` : `${q.mode}:${q.diagram.id}/${q.region.id}`,
+                })}
+              />
             </>
           ) : (
             <>
@@ -398,6 +410,11 @@ function wrongLine(q: AnyQuestion, a: Answered, hints: number): string | null {
   return pointing
     ? `You selected ${article(q.diagram)}${lower(name, q.diagram)} (in red). The correct answer is in green.`
     : `You chose ${name}.`;
+}
+
+function pickedName(q: AnyQuestion, id?: string): string | undefined {
+  if (!id) return undefined;
+  return q.kind === 'pick' ? q.choices.find((c) => c.id === id)?.label : nameOf(q, id);
 }
 
 /** Which item the explanation is about. A cross-console question explains

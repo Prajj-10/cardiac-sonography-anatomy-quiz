@@ -311,3 +311,11 @@ export const FLOW_STEPS: FlowStep[] = [
     accept: ['aorta-arch', 'brachiocephalic', 'l-common-carotid', 'l-subclavian'],
   },
 ];
+
+/** What a 3D heart progress key is called: a structure, a cut, or a
+ *  coronary territory. */
+export function unitName(unit: string): string {
+  if (unit.startsWith('slice:')) return SLICES.find((s) => `slice:${s.id}` === unit)?.name ?? unit;
+  if (unit.startsWith('territory:')) return `Blood supply · ${keyName(segKey(unit.slice('territory:'.length)))}`;
+  return itemById.get(unit)?.name ?? unit;
+}

@@ -5,6 +5,7 @@ import { recordAttempt, recordSession, statsFor } from '../storage';
 import { priority, shuffle } from '../quiz';
 import { windows, plates } from '../content';
 import { Prompt, ResultsPanel, SessionBar, type MissedItem, type Outcome } from './session';
+import { ReportLink } from './ReportProblem';
 
 const STAT = 'test:abbreviation';
 const PAIRS = 6;
@@ -189,6 +190,15 @@ function Round({
             })}
           </div>
         </div>
+        <ReportLink
+          block
+          label="Report a problem with these pairs"
+          context={() => ({
+            where: 'Match abbreviations',
+            question: pairs.map((p) => `${p.abbr} = ${p.name}`).join('; '),
+            ref: 'match-pairs',
+          })}
+        />
       </div>
     </div>
   );

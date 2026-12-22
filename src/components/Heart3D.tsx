@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Check } from 'lucide-react';
+import { Check, Play, Square } from 'lucide-react';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -17,6 +17,22 @@ import {
 import { PSAX_LEVELS, segKey, type CutMode } from '../data/heart3dQuiz';
 import type { RegionStats, WorkflowStats } from '../types';
 import { useHeartQuiz, type Directive, type Tone } from './HeartQuiz';
+import { linkTo, useQueryParam } from '../router';
+import { diagramById } from '../data';
+import { learnPath } from '../content';
+import {
+  applyOpen,
+  centreOf,
+  flowPaths,
+  flyCamera,
+  makeFlow,
+  openOffsets,
+  tween,
+  worldPoints,
+  type CameraPose,
+  type FlowPath,
+} from './heartMotion';
+import { reducedMotion } from '../motion';
 
 /** The rotatable heart.
  *
@@ -55,9 +71,16 @@ interface Engine {
     aortic: THREE.Vector3;
     tricuspid: THREE.Vector3;
     mitral: THREE.Vector3;
+    pulmonic: THREE.Vector3;
     apex: THREE.Vector3;
     rv: THREE.Vector3;
   };
+  /** Cancels the camera move under way, if any. */
+  cameraCancel?: () => void;
+  /** How far each part moves when the heart is opened. */
+  openOffsets?: Map<string, THREE.Vector3>;
+  /** The blood-flow routes, measured with the heart closed. */
+  flow?: FlowPath[];
   /** The back face of a slab cut — echo planes keep a slice, not half a heart. */
   backPlane: THREE.Plane;
   render: () => void;
@@ -73,11 +96,79 @@ const CUT_LABELS: Record<CutMode, string> = {
 
 /** The PSAX levels on the slider, as fractions from aortic valve to apex. */
 const PSAX_STOPS = [
-  { at: PSAX_LEVELS.aortic, label: 'Aortic valve' },
-  { at: PSAX_LEVELS.mitral, label: 'Mitral valve' },
-  { at: PSAX_LEVELS.papillary, label: 'Papillary' },
-  { at: PSAX_LEVELS.apex, label: 'Apex' },
+  { at: PSAX_LEVELS.aortic, label: 'Aortic valve', level: 'aortic valve', view: 'echo-psax-aortic' },
+  { at: PSAX_LEVELS.mitral, label: 'Mitral valve', level: 'mitral valve', view: 'echo-psax-mitral' },
+  { at: PSAX_LEVELS.papillary, label: 'Papillary', level: 'papillary muscles', view: 'echo-psax-papillary' },
+  { at: PSAX_LEVELS.apex, label: 'Apex', level: 'apex', view: 'echo-psax-apex' },
 ];
+
+/** How far the depth slider moves a long-axis or four-chamber plane, in mm. */
+const DEPTH_MM = 25;
+
+type Frame = {
+  apex: THREE.Vector3;
+  mitral: THREE.Vector3;
+  aortic: THREE.Vector3;
+  tricuspid: THREE.Vector3;
+  pulmonic: THREE.Vector3;
+  lvCentre: THREE.Vector3;
+};
+
+/** The plane of a long-axis or four-chamber cut at depth 0: its normal and a
+ *  point on it, both measured from the model's own valves. */
+function cutBasis(cut: 'plax' | 'a4c', f: Frame): { n: THREE.Vector3; mid: THREE.Vector3 } {
+  const through3 = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+  if (cut === 'plax') {
+    // Through the apex and both left-sided valves, the plane PLAX is defined by.
+    return { n: through3(f.apex, f.mitral, f.aortic), mid: f.mitral.clone().add(f.aortic).multiplyScalar(0.5).lerp(f.lvCentre, 0.4) };
+  }
+  // Through the apex and both AV valves: four chamber rather than five.
+  return { n: through3(f.apex, f.mitral, f.tricuspid), mid: f.mitral.clone().add(f.tricuspid).multiplyScalar(0.5).lerp(f.apex, 0.15) };
+}
+
+interface CutStop {
+  at: number;
+  label: string;
+  /** The echo view the slice matches. */
+  view: string;
+}
+
+/** Where on a cut's slider each standard view is. The tilted views are found
+ *  from the model: RV inflow is the plane moved through the tricuspid valve,
+ *  A5C through the aortic valve. (RV outflow is not here: it comes from
+ *  rotating the plane, which sliding it cannot show.) */
+function cutStops(cut: CutMode, f: Frame): CutStop[] {
+  if (cut === 'psax') return PSAX_STOPS.map((s) => ({ at: s.at, label: `Short axis at the ${s.level}`, view: s.view }));
+  if (cut !== 'plax' && cut !== 'a4c') return [];
+  const { n, mid } = cutBasis(cut, f);
+  const toward = (p: THREE.Vector3) => Math.max(-1, Math.min(1, n.dot(p.clone().sub(mid)) / DEPTH_MM));
+  if (cut === 'plax') {
+    return [
+      { at: 0, label: 'Parasternal long axis', view: 'echo-plax' },
+      { at: toward(f.tricuspid), label: 'Tilted toward the tricuspid valve: RV inflow', view: 'echo-rv-inflow' },
+    ];
+  }
+  return [
+    { at: 0, label: 'Apical four chamber', view: 'echo-a4c' },
+    { at: toward(f.aortic), label: 'Tilted anterior: the aortic valve comes in (A5C)', view: 'echo-a5c' },
+  ];
+}
+
+/** The order a sweep visits the stops in, coming back to the standard view. */
+function sweepSequence(cut: CutMode, f: Frame): number[] {
+  const stops = cutStops(cut, f);
+  if (cut === 'psax') return stops.map((s) => s.at);
+  return [0, stops[1].at, 0];
+}
+
+const SWEEP_HINTS: Partial<Record<CutMode, string>> = {
+  psax: 'Steps down from the aortic valve to the apex, the levels you reach by tilting the probe from base to apex.',
+  plax: 'Tilts toward the tricuspid valve, where the RV inflow view is, and back to the long axis.',
+  a4c: 'Tilts anterior until the aortic valve and LV outflow come in: A5C.',
+};
+
+/** Parts inside the heart: selecting one fades the walls so it can be seen. */
+const INSIDE = new Set<HeartGroup>(['valve', 'apparatus', 'chamber']);
 
 /** Highlight colours. A lit part takes the colour outright rather than a
  *  tint, so a red coronary still visibly changes when it is picked. A wrong
@@ -98,21 +189,6 @@ function groupOf(id: string): HeartGroup {
   return HEART_PARTS[id]?.group ?? 'wall';
 }
 
-/** World-space positions of a mesh, every `step`th vertex. */
-function worldPoints(mesh: THREE.Mesh, step = 1): THREE.Vector3[] {
-  const attr = mesh.geometry.getAttribute('position');
-  const out: THREE.Vector3[] = [];
-  for (let i = 0; i < attr.count; i += step) {
-    out.push(new THREE.Vector3().fromBufferAttribute(attr, i).applyMatrix4(mesh.matrixWorld));
-  }
-  return out;
-}
-
-function centreOf(points: THREE.Vector3[]): THREE.Vector3 {
-  const c = new THREE.Vector3();
-  for (const p of points) c.add(p);
-  return c.divideScalar(Math.max(1, points.length));
-}
 
 /** Principal axis of a point cloud by power iteration on its covariance. */
 function principalAxis(points: THREE.Vector3[]): THREE.Vector3 {
@@ -170,6 +246,16 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
   const [wallOpacity, setWallOpacity] = useState(1);
   const [showPools, setShowPools] = useState(false);
   const [hidden, setHidden] = useState<Set<HeartGroup>>(() => new Set());
+  // The model's measured frame, once loaded: the sweep stops come from it.
+  const [frame, setFrame] = useState<Engine['frame'] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [flowing, setFlowing] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
+  // 0 → 1 as the walls fade for something inside, or for the blood flow.
+  const [fade, setFade] = useState(0);
+  const fadeRef = useRef(0);
+  const openRef = useRef(0);
+  const sweepCancel = useRef<(() => void) | null>(null);
 
   const q = useHeartQuiz({
     active: quiz,
@@ -189,7 +275,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       if (p) q.onPick(keyOf(p.id, p.segment), p.alts ?? []);
     } else setPicked(p);
   };
-  const effOpacity = directive?.seeThrough ? Math.min(wallOpacity, SEE_THROUGH) : wallOpacity;
+  const baseOpacity = directive?.seeThrough ? Math.min(wallOpacity, SEE_THROUGH) : wallOpacity;
+  const effOpacity = baseOpacity + (Math.min(baseOpacity, SEE_THROUGH) - baseOpacity) * fade;
   const effCut: CutMode = directive?.cut?.mode ?? cut;
   const effPos = directive?.cut?.pos ?? cutPos;
 
@@ -239,6 +326,7 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
         aortic: new THREE.Vector3(),
         tricuspid: new THREE.Vector3(),
         mitral: new THREE.Vector3(),
+        pulmonic: new THREE.Vector3(),
         apex: new THREE.Vector3(),
         rv: new THREE.Vector3(),
       },
@@ -273,6 +361,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     }
 
     controls.addEventListener('change', engine.render);
+    // Taking hold of the heart stops any camera move under way.
+    controls.addEventListener('start', () => engine.cameraCancel?.());
 
     const fit = () => {
       const w = host.clientWidth;
@@ -339,6 +429,7 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
         const tricuspid = centreOf(['tv-anterior', 'tv-posterior', 'tv-septal'].flatMap((id) => worldPoints(meshes.get(id)!)));
         const rv = centreOf(worldPoints(meshes.get('rv-cavity')!));
         const mitral = centreOf(['mv-anterior', 'mv-posterior'].flatMap((id) => worldPoints(meshes.get(id)!)));
+        const pulmonic = centreOf(['pv-anterior', 'pv-right', 'pv-left'].flatMap((id) => worldPoints(meshes.get(id)!)));
         let apexT = -Infinity;
         let apex = lvCentre.clone();
         for (const p of lv) {
@@ -356,9 +447,13 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
           aortic,
           tricuspid,
           mitral,
+          pulmonic,
           apex,
           rv,
         };
+        engine.openOffsets = openOffsets(meshes, engine.frame);
+        engine.flow = flowPaths(meshes, engine.frame);
+        setFrame(engine.frame);
         controls.target.copy(centre);
         camera.position.copy(centre).add(new THREE.Vector3(0, 0, engine.frame.radius * 3.1));
         controls.update();
@@ -374,6 +469,7 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     );
 
     return () => {
+      engine.cameraCancel?.();
       observer.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -526,7 +622,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     const c = centreOf(pts);
     let best = pts[0];
     for (const p of pts) if (p.distanceToSquared(c) < best.distanceToSquared(c)) best = p;
-    holder.points.set(key, best);
+    // Only the closed heart's points are kept: opened, the parts have moved.
+    if (openRef.current === 0) holder.points.set(key, best);
     return best;
   }, []);
 
@@ -601,7 +698,73 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     engine.render();
   }, [status, picked, effOpacity, showPools, hidden, directive, pointOf]);
 
+  // ---------------------------------------------------------- opening, fading, blood flow
+  // Opening the heart. In a quiz it closes at once, so questions are framed
+  // on the closed heart.
+  useEffect(() => {
+    const engine = engineRef.current;
+    const offsets = engine?.openOffsets;
+    if (!engine || !offsets || status !== 'ready') return;
+    const from = openRef.current;
+    const to = open && !quiz ? 1 : 0;
+    if (from === to) return;
+    return tween(quiz ? 0 : 900, (k) => {
+      openRef.current = from + (to - from) * k;
+      applyOpen(engine.meshes, offsets, openRef.current);
+      engine.render();
+    });
+  }, [open, quiz, status]);
+
+  // The walls fade while something inside is selected or the blood is shown,
+  // and come back afterwards.
+  const wantFade = !quiz && (flowing || (!!picked && INSIDE.has(groupOf(picked.id))));
+  useEffect(() => {
+    const from = fadeRef.current;
+    const to = wantFade ? 1 : 0;
+    if (from === to) return;
+    return tween(450, (k) => {
+      fadeRef.current = from + (to - from) * k;
+      setFade(fadeRef.current);
+    });
+  }, [wantFade]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine?.flow || status !== 'ready' || !flowing || quiz) return;
+    // The planes are moved in place as the cut changes; only which ones apply
+    // depends on the kind of cut.
+    const planes = effCut === 'none' ? [] : effCut === 'toward' ? [engine.plane] : [engine.plane, engine.backPlane];
+    const flow = makeFlow(engine.scene, engine.flow, planes);
+    let raf = 0;
+    if (reducedMotion()) {
+      // Still shows the route, without the movement.
+      flow.update(0);
+      engine.render();
+    } else {
+      const start = performance.now();
+      const loop = (now: number) => {
+        flow.update((now - start) / 1000);
+        engine.render();
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      flow.dispose();
+      engine.render();
+    };
+  }, [flowing, quiz, status, effCut]);
+
   // ---------------------------------------------------------- cuts
+  /** Move the camera, smoothly over `ms` or at once. */
+  const moveCamera = useCallback((pose: CameraPose, ms: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.cameraCancel?.();
+    engine.cameraCancel = flyCamera(engine.camera, engine.controls, pose, ms);
+  }, []);
+
   /** Point the camera at the cut face, with the given screen-up direction,
    *  choosing the side of the plane that puts `wantRight` on the right of the
    *  screen — so a cut comes out oriented the way the echo view is drawn. */
@@ -614,6 +777,7 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       fixedSide?: number,
       // A slice is thin, so it is framed closer than the whole heart.
       distance = 2.25,
+      ms = 0,
     ) => {
       const engine = engineRef.current;
       if (!engine) return;
@@ -627,15 +791,16 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       }
       const camDir = n.multiplyScalar(side);
       const u = up.clone().sub(camDir.clone().multiplyScalar(up.dot(camDir))).normalize();
-      engine.camera.up.copy(u);
-      engine.camera.position.copy(through).add(camDir.clone().multiplyScalar(engine.frame.radius * distance));
-      engine.controls.target.copy(through);
-      engine.controls.update();
+      moveCamera(
+        { position: through.clone().add(camDir.clone().multiplyScalar(engine.frame.radius * distance)), target: through.clone(), up: u },
+        ms,
+      );
       return camDir;
     },
-    [],
+    [moveCamera],
   );
 
+  const lastCut = useRef<CutMode>('none');
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine || status !== 'ready') return;
@@ -651,13 +816,14 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       material.clippingPlanes = planes;
       material.needsUpdate = true;
     }
+    // A new cut swings the camera round to face it; moving the plane within
+    // a cut follows it at once.
+    const ms = lastCut.current !== cut ? 750 : 0;
+    lastCut.current = cut;
     if (cut === 'none') {
       engine.render();
       return;
     }
-    /** Normal of the plane through three points. */
-    const through3 = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) =>
-      b.clone().sub(a).cross(c.clone().sub(a)).normalize();
 
     // Model frame: Y up, patient facing +Z, patient's left at +X.
     const anterior = new THREE.Vector3(0, 0, 1);
@@ -668,22 +834,20 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       // short-axis convention, which puts the RV on the left of the screen.
       const [t0, t1] = f.levels;
       through = f.lvCentre.clone().add(f.axis.clone().multiplyScalar(t0 + cutPos * (t1 - t0)));
-      camDir = orient(through, f.axis, anterior, undefined, 1, 1.35);
+      camDir = orient(through, f.axis, anterior, undefined, 1, 1.35, ms);
     } else if (cut === 'plax') {
       // Through the apex and both left-sided valves — mitral and aortic — the
       // plane PLAX is defined by. Anterior up, base to the right.
-      const n = through3(f.apex, f.mitral, f.aortic);
-      const mid = f.mitral.clone().add(f.aortic).multiplyScalar(0.5).lerp(f.lvCentre, 0.4);
-      through = mid.add(n.clone().multiplyScalar(cutPos * 25));
-      camDir = orient(through, n, anterior, f.aortic);
+      const { n, mid } = cutBasis('plax', f);
+      through = mid.add(n.clone().multiplyScalar(cutPos * DEPTH_MM));
+      camDir = orient(through, n, anterior, f.aortic, undefined, 2.25, ms);
     } else if (cut === 'a4c') {
       // Through the apex and both AV valves — what makes it four-chamber
       // rather than five. Apex at the top, LV on the right.
-      const n = through3(f.apex, f.mitral, f.tricuspid);
-      const mid = f.mitral.clone().add(f.tricuspid).multiplyScalar(0.5).lerp(f.apex, 0.15);
-      through = mid.add(n.clone().multiplyScalar(cutPos * 25));
+      const { n, mid } = cutBasis('a4c', f);
+      through = mid.add(n.clone().multiplyScalar(cutPos * DEPTH_MM));
       const lateral = f.lvCentre.clone().add(f.lvCentre.clone().sub(f.rv));
-      camDir = orient(through, n, f.axis, lateral);
+      camDir = orient(through, n, f.axis, lateral, undefined, 2.25, ms);
     } else {
       // Toward me: a plane facing the current camera, slid through the heart.
       const toCam = engine.camera.position.clone().sub(engine.controls.target).normalize();
@@ -707,29 +871,70 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, effCut, effPos, orient]);
 
+  const stopSweep = () => {
+    sweepCancel.current?.();
+    sweepCancel.current = null;
+    setSweeping(false);
+  };
+
   const goTo = (dir: [number, number, number]) => {
     const engine = engineRef.current;
     if (!engine) return;
+    stopSweep();
     setCut('none');
     setPicked(null);
     const d = new THREE.Vector3(...dir).normalize();
-    engine.camera.up.set(0, 1, 0);
-    if (Math.abs(d.y) > 0.95) engine.camera.up.set(0, 0, -1);
-    engine.controls.target.copy(engine.frame.centre);
-    engine.camera.position.copy(engine.frame.centre).add(d.multiplyScalar(engine.frame.radius * 3.1));
-    engine.controls.update();
-    engine.render();
+    const up = Math.abs(d.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+    const centre = engine.frame.centre.clone();
+    moveCamera({ position: centre.clone().add(d.multiplyScalar(engine.frame.radius * 3.1)), target: centre, up }, 700);
   };
+
+  /** Step the plane through the cut's stops, pausing at each, the way
+   *  tilting the probe moves from one view to the next. */
+  const playSweep = () => {
+    if (!frame || cut === 'none' || cut === 'toward') return;
+    stopSweep();
+    const seq = sweepSequence(cut, frame);
+    let cancelled = false;
+    let cancelStep = () => {};
+    let timer = 0;
+    sweepCancel.current = () => {
+      cancelled = true;
+      cancelStep();
+      window.clearTimeout(timer);
+    };
+    setSweeping(true);
+    setPicked(null);
+    let pos = cutPos;
+    const next = (i: number) => {
+      if (cancelled) return;
+      if (i >= seq.length) {
+        sweepCancel.current = null;
+        setSweeping(false);
+        return;
+      }
+      const from = pos;
+      const to = seq[i];
+      cancelStep = tween(Math.max(500, Math.abs(to - from) * 2200), (k) => {
+        pos = from + (to - from) * k;
+        setCutPos(pos);
+      }, () => {
+        timer = window.setTimeout(() => next(i + 1), i === seq.length - 1 ? 0 : 1500);
+      });
+    };
+    next(0);
+  };
+
+  useEffect(() => () => sweepCancel.current?.(), []);
 
   // ---------------------------------------------------------- framing a question
   /** Turn the heart so a key faces the camera. Something near the middle —
    *  a valve, a papillary muscle — has no outside to face, so the current
    *  direction is kept and the walls go see-through instead. */
-  const aimAt = useCallback(
-    (key: string, close = false) => {
+  const aimAtPoint = useCallback(
+    (p: THREE.Vector3, close = false) => {
       const engine = engineRef.current;
-      const p = pointOf(key);
-      if (!engine || !p) return;
+      if (!engine) return;
       const f = engine.frame;
       const off = p.clone().sub(f.centre);
       const current = engine.camera.position.clone().sub(engine.controls.target).normalize();
@@ -737,16 +942,22 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       // Never straight down the vertical, where "up" stops meaning anything.
       dir.y = Math.max(-0.75, Math.min(0.75, dir.y));
       dir.normalize();
-      engine.camera.up.set(0, 1, 0);
       // Close framing turns about the part itself, so it stays centred as
       // she looks round it.
-      const centre = close ? p : f.centre;
-      engine.controls.target.copy(centre);
-      engine.camera.position.copy(centre).add(dir.multiplyScalar(f.radius * (close ? 1.7 : 3.1)));
-      engine.controls.update();
-      engine.render();
+      const centre = (close ? p : f.centre).clone();
+      moveCamera(
+        { position: centre.clone().add(dir.multiplyScalar(f.radius * (close ? 1.7 : 3.1))), target: centre, up: new THREE.Vector3(0, 1, 0) },
+        650,
+      );
     },
-    [pointOf],
+    [moveCamera],
+  );
+  const aimAt = useCallback(
+    (key: string, close = false) => {
+      const p = pointOf(key);
+      if (p) aimAtPoint(p, close);
+    },
+    [pointOf, aimAtPoint],
   );
 
   const frameToken = directive?.frame.token;
@@ -765,6 +976,11 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
     setPicked(null);
     setCut('none');
     setHidden(new Set());
+    setOpen(false);
+    setFlowing(false);
+    sweepCancel.current?.();
+    sweepCancel.current = null;
+    setSweeping(false);
   }, [quiz]);
 
   // ---------------------------------------------------------- what to say about the pick
@@ -802,9 +1018,30 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
       next.delete(group);
       return next;
     });
+    stopSweep();
+    setCut('none');
     const p = centreOf(worldPoints(mesh, 4));
     setPicked({ id, point: p });
+    // Turn to face it; the walls fade on their own if it is inside, and
+    // something inside is framed close, so it is not lost in the middle.
+    aimAtPoint(p, INSIDE.has(group));
   };
+
+  // `?part=<id>` (from search) opens the model with that part selected.
+  const partParam = useQueryParam('part');
+  useEffect(() => {
+    if (quiz || status !== 'ready' || !partParam || !HEART_PARTS[partParam]) return;
+    jumpTo(partParam);
+    // jumpTo is rebuilt each render; this should run only when the part asked
+    // for changes or the model becomes ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quiz, status, partParam]);
+
+  const stops = useMemo(() => (frame ? cutStops(cut, frame) : []), [cut, frame]);
+  const atStop = cut === 'none' ? undefined : stops.find((s) => Math.abs(s.at - cutPos) < 0.04);
+  const stopView = atStop ? diagramById(atStop.view) : undefined;
+  const caption = !quiz && cut !== 'none' ? (atStop?.label ?? CUT_LABELS[cut]) : null;
+  const canSweep = !quiz && (cut === 'psax' || cut === 'plax' || cut === 'a4c');
 
   return (
     <div className="heart3d-layout">
@@ -815,6 +1052,22 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
             <div className="heart-tag" ref={tagRef} aria-hidden="true">
               {directive ? directive.tag?.text : info?.name}
             </div>
+            {caption && (
+              <div className="heart-caption" aria-live="polite">
+                {caption}
+              </div>
+            )}
+            {!quiz && flowing && (
+              <div className="heart-legend" aria-hidden="true">
+                <span>
+                  <i className="dot blue" /> Oxygen-poor
+                </span>
+                <span>
+                  <i className="dot red" /> Oxygen-rich
+                </span>
+                <small>Not Doppler colours</small>
+              </div>
+            )}
             {status !== 'error' && (
               <div className={`stage-skel${status === 'ready' ? ' out' : ''}`} aria-hidden={status === 'ready'}>
                 <span className="skel dark fill" />
@@ -861,6 +1114,40 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
                   </p>
                 )}
               </>
+            ) : flowing ? (
+              <>
+                <h2 className="heading">Blood flow</h2>
+                <p className="muted">
+                  Blue, oxygen-poor: blood returning from the body through the venae cavae, across the right atrium, tricuspid valve, right
+                  ventricle and pulmonic valve, out to the lungs.
+                </p>
+                <p className="muted">
+                  Red, oxygen-rich: blood back from the lungs through the pulmonary veins, across the left atrium, mitral valve, left ventricle
+                  and aortic valve, out through the aorta.
+                </p>
+                <p className="muted">
+                  The dots speed up through each valve and slow in the chambers, as blood does through a narrowing. The
+                  speeds only show the idea; they are not measured.
+                </p>
+                <p className="faint small">
+                  These colours show oxygen, not direction. On colour Doppler, red is flow toward the probe and blue is flow
+                  away from it, on either side of the heart.
+                </p>
+              </>
+            ) : cut !== 'none' && cut !== 'toward' ? (
+              <>
+                <h2 className="heading">{atStop?.label ?? CUT_LABELS[cut]}</h2>
+                <p className="muted">
+                  {atStop
+                    ? 'This slice is the plane of the standard echo view, turned the way the view is drawn on the screen.'
+                    : 'Between the standard views. Play the sweep, or choose a level, to see where each view lies.'}
+                </p>
+                {stopView && (
+                  <a className="textlink" {...linkTo(learnPath(stopView))}>
+                    Study the echo view: {stopView.name}
+                  </a>
+                )}
+              </>
             ) : (
               <>
                 <h2 className="heading">3D heart</h2>
@@ -885,6 +1172,41 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
             ))}
           </div>
 
+          {!quiz && (
+            <>
+              <div className="eyebrow">Animate</div>
+              <div className="optrow">
+                <button
+                  className="btn btn-secondary btn-sm"
+                  aria-pressed={open}
+                  onClick={() => {
+                    if (!open) {
+                      stopSweep();
+                      setCut('none');
+                      setFlowing(false);
+                    }
+                    setPicked(null);
+                    setOpen(!open);
+                  }}
+                >
+                  {open ? 'Close the heart' : 'Open the heart'}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  aria-pressed={flowing}
+                  onClick={() => {
+                    if (!flowing) setOpen(false);
+                    setPicked(null);
+                    setFlowing(!flowing);
+                  }}
+                >
+                  {flowing ? 'Stop the blood flow' : 'Show the blood flow'}
+                </button>
+              </div>
+              {open && <p className="faint small">Opened at the valves: the atria and great vessels lift away, the ventricles drop toward the apex.</p>}
+            </>
+          )}
+
           {/* A slice question's cut is the question — its controls would
               give the answer away. */}
           {!(quiz && q.locksCut) && (
@@ -898,6 +1220,8 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
                     role="radio"
                     aria-checked={cut === m}
                     onClick={() => {
+                      stopSweep();
+                      setOpen(false);
                       setCutPos(m === 'psax' ? PSAX_STOPS[2].at : 0);
                       setCut(m);
                       setPicked(null);
@@ -917,14 +1241,35 @@ export default function Heart3D({ quiz = false, onStartQuiz, onEndQuiz, onStatsC
                     max={1}
                     step={0.01}
                     value={cutPos}
-                    onChange={(e) => setCutPos(Number(e.target.value))}
+                    onChange={(e) => {
+                      stopSweep();
+                      setCutPos(Number(e.target.value));
+                    }}
                   />
                 </label>
+              )}
+              {canSweep && (
+                <div className="heart3d-sweep">
+                  <button className="btn btn-secondary btn-sm" onClick={sweeping ? stopSweep : playSweep}>
+                    {sweeping ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+                    {sweeping ? 'Stop the sweep' : 'Play the sweep'}
+                  </button>
+                  <p className="faint small">{SWEEP_HINTS[cut]}</p>
+                </div>
               )}
               {cut === 'psax' && (
                 <div className="optrow" role="radiogroup" aria-label="Short-axis level">
                   {PSAX_STOPS.map((s) => (
-                    <button key={s.label} className="opt" role="radio" aria-checked={Math.abs(cutPos - s.at) < 0.02} onClick={() => setCutPos(s.at)}>
+                    <button
+                      key={s.label}
+                      className="opt"
+                      role="radio"
+                      aria-checked={Math.abs(cutPos - s.at) < 0.02}
+                      onClick={() => {
+                        stopSweep();
+                        setCutPos(s.at);
+                      }}
+                    >
                       <span className="box round" aria-hidden="true" />
                       {s.label}
                     </button>

@@ -41,9 +41,16 @@ schedule that brings back what you miss.
 | 🎯 **Real practice** | *Find it* (select the structure) and *Name it* (choose from four). Wrong options are the structures people actually confuse, not random ones. Hints, a 90-second timed round, and a results screen that lets you redo the ones you missed. |
 | 🧪 **Tests** | *Which view is this?*, *Identify the window*, *Label the view* (place every label), and *Match abbreviations*. |
 | 🔁 **Review schedule** | Two correct in a row without a hint marks a structure mastered. Anything missed comes back first, then after 1, 3 and 7 days. |
-| 🧊 **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes, see through the walls, and quiz on it, including which coronary artery supplies each wall. |
+| 🧊 **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes and play a sweep through each, open it apart at the valves, watch the blood flow through it, and quiz on it, including which coronary artery supplies each wall. |
 | 🖥️ **Ultrasound consoles** | GE LOGIQ S8 and Philips Affiniti 70 drawn key by key: what each control does, which one fixes a given problem, and its counterpart on the other machine. Three step-by-step procedures. |
 | 🩻 **Real scans** (optional) | Apical two- and four-chamber echoes from the CAMUS dataset, with a clinical expert's outlines as the answer key. |
+| 🔍 **Search** | Find any structure, view, console control, procedure, 3D heart part or setting by name or abbreviation (PLAX, LV, IVC), typos included. A result opens with the thing selected. |
+| 📝 **Mock exam** | 20, 40 or 60 multiple-choice questions, timed, with no marking until you submit. Go back, change answers and flag questions, then get a score by window and by question type. |
+| 🎯 **Weak spots** | Everything you miss most often in one list, worst first, with a link to study each one and a button to practise them all. |
+| 💾 **Backup and restore** | Save your progress to a file and restore it on another phone, browser, or the installed app, combining or replacing what is there. |
+| ✈️ **Fully offline** | One button saves every page, scan and the 3D heart (about 14 MB), so the whole app works with no signal. |
+| 🚩 **Report a problem** | Every question and view has a report link. Reports carry the question and answer with them and go to a database in your Cloudflare account, with no sign-in for whoever reports. |
+| 🔄 **Update notice** | An app left open for days learns when a new version is deployed, and offers to reload (never in the middle of a session). |
 | 📲 **Installs as an app** | On Android, iPhone, iPad, Mac, Windows, Linux and ChromeOS, with its own icon. Opens in its own window and works offline for anything opened before. |
 | ♿ **Built for everyone** | Keyboard shortcuts, screen-reader announcements, a list alternative to pointing, Atkinson Hyperlegible type, dark and light themes, and reduced motion respected. |
 
@@ -249,22 +256,57 @@ keys or environment variables.
 | `npm run import:camus` | Downloads and imports real scans (see [Real scans](#real-scans-camus)) |
 | `npm run build:heart` | Rebuilds the 3D heart model (see [The 3D heart](#the-3d-heart)) |
 | `npm run build:icons` | Rebuilds the app icons in `public/icons/` (needs inkscape) |
+| `npm run reports` | Lists open problem reports (see [Problem reports](#problem-reports)) |
 | `npm run screenshots` | Retakes the README screenshots (see [Screenshots script](#screenshots-script)) |
 
 ### Deploying
 
-The build is plain static files, so it runs on any static host.
-
 **Cloudflare Workers** (how the live demo is hosted): `wrangler.jsonc` serves
-`dist/` as static assets, and falls back to `index.html` so deep links work.
+`dist/` as static assets, falls back to `index.html` so deep links work, and
+runs the small Worker in `worker/` for `/api/*` only.
 
 ```bash
 npm run deploy
 ```
 
-**Cloudflare Pages or any other static host:** build command `npm run build`,
-output directory `dist`, framework preset Vite. Set up a single-page-app
-fallback to `index.html` so reloading `/learn/view/echo-plax` works.
+The first deploy also creates the D1 database for problem reports
+(`cardiac-anatomy-quiz-reports`) in your Cloudflare account; the Worker creates
+its table on the first report. Nothing to set up by hand.
+
+**Any other static host:** build command `npm run build`, output directory
+`dist`. Set up a single-page-app fallback to `index.html` so reloading
+`/learn/view/echo-plax` works. Everything works except sending problem
+reports, which need the Worker.
+
+### Problem reports
+
+People report from the link under each answered question, on every Learn view,
+or from **Progress › Settings › Feedback**. A report holds the kind of problem,
+an optional description, what was on screen (view, question, their answer, the
+app's answer), the app version and a coarse browser and device ("Safari on
+iPhone, installed"). No names, emails or IP addresses are stored; the address
+is used only for the rate limit of 10 reports a minute. A report made offline
+waits on the device and is sent later.
+
+```bash
+npm run reports                  # open reports, newest first
+npm run reports -- --all         # including resolved ones
+npm run reports -- --done 3 7    # mark #3 and #7 resolved
+npm run reports -- --reopen 3
+npm run reports -- --local       # the local database from `npx wrangler dev`
+```
+
+The same table is in the Cloudflare dashboard under **Storage & databases › D1**.
+In `npm run dev` there is no Worker, so a report is checked and printed in the
+terminal instead of saved. To try the real Worker locally, run
+`npm run build && npx wrangler dev`.
+
+### Updates
+
+Each build writes `version.json`. The app checks it when it opens, when it comes
+back to the screen and every half hour, and shows **A new version is
+available** with Reload and Later. It waits until a running session ends.
+**Progress › Settings › App** shows the version and has **Check for updates**.
 
 ## Using the app
 
@@ -287,6 +329,49 @@ Once installed, the app opens in its own window and anything you've opened
 before (pages, the 3D model, scans) works offline. New versions arrive the next
 time it opens with a connection.
 
+### Search, weak spots, mock exam, 3D heart animations and offline use
+
+- **Search**: the magnifier in the top bar on a phone (it opens full
+  screen), the box at the top of the side rail elsewhere, or <kbd>/</kbd> or
+  <kbd>Ctrl</kbd> <kbd>K</kbd> from anywhere. It matches names,
+  abbreviations, and "4" for "four", forgives a typo, and remembers your
+  last six picks. A structure opens on the view named after it where there
+  is one (IVC on Subcostal IVC), already selected; a 3D heart part opens
+  selected on the model; a setting scrolls to it.
+
+- **Weak spots** (Practice › Weak spots): anything answered at least twice with
+  less than 70% right, worst first, grouped into echo structures, view and
+  window recognition, console controls and the 3D heart. Each row opens the
+  view with that structure selected. An item leaves the list after three right
+  answers in a row.
+- **Mock exam** (Practice › Mock exam): about 70% name an outlined structure,
+  15% name the view and 15% name the window, spread evenly over the three
+  windows and drawn at random rather than from your progress. Timed at 45
+  seconds a question; at zero it submits what you have. Results list every
+  answer with the view, the note and a report link, and *Practise the missed*
+  turns the misses into a normal session. Answers count towards progress.
+- **Backup and restore** (Progress › Settings › Your progress): *Back up
+  progress* saves a `.json` file (on a phone it opens the share sheet: Save to
+  Files, AirDrop and so on). *Restore from a backup* asks whether to combine
+  with this device (the newer result wins for each structure) or replace it.
+  On iPhone and iPad the installed app has separate storage from Safari, so
+  this is how progress moves between them.
+- **3D heart animations** (Learn › 3D heart): *Play the sweep* on a PSAX,
+  PLAX or A4C cut steps the plane through the standard levels (aortic
+  valve to apex; PLAX to RV inflow; A4C to A5C), with the matching echo
+  view linked beside it. *Open the heart* separates it at the valve plane;
+  *Show the blood flow* runs particles from the venae cavae to the lungs
+  and from the pulmonary veins to the aorta over a faint line of the whole
+  route, clipped to any cut. They speed up through the valves and slow in
+  the chambers (illustrative, not measured). Blue is oxygen-poor and red
+  oxygen-rich; the legend notes these are not Doppler colours. Choosing a
+  part turns the camera to it and fades the walls if it is inside. There
+  is deliberately no beating or valve motion: the model has no data for
+  it. With reduced motion set on the device, moves jump to the end.
+- **Offline use** (Progress › Settings › App): *Save everything for offline
+  use* downloads every file listed in `offline-manifest.json`, which the build
+  writes. After an update the new files are fetched automatically.
+
 ### Shortcuts and features
 
 | Key | Action |
@@ -295,6 +380,8 @@ time it opens with a connection.
 | <kbd>Enter</kbd> | Continue to the next question |
 | <kbd>H</kbd> | Show a hint |
 | <kbd>Esc</kbd> | End the session |
+| <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> | Search |
+| <kbd>←</kbd> <kbd>→</kbd>, <kbd>F</kbd> | Mock exam: previous and next question, flag |
 | Hold <kbd>Space</kbd> | Confirm *Reset all progress* (or press and hold it) |
 
 - **Hints:** each question has up to three. On a choice question each removes a
@@ -304,9 +391,9 @@ time it opens with a connection.
   are easy to select on a phone. A drag pans rather than answering.
 - **Without pointing:** find questions offer *Choose from a list instead*, and
   verdicts are announced to screen readers.
-- **What's stored:** progress per structure and per view, session history and
-  the theme, all in `localStorage` on this device. *Reset all progress* in
-  Progress clears it.
+- **What's stored:** progress per structure and per view, session history,
+  the theme and recent searches, all in `localStorage` on this device. Back
+  it up from Settings; *Reset all progress* clears it.
 
 ## Project structure
 
@@ -318,7 +405,10 @@ time it opens with a connection.
 │   ├── screenshots/            Shown in the browser's install dialog
 │   ├── models/heart.glb        3D heart (generated, committed)
 │   └── scans/                  CAMUS scan images (generated, gitignored)
-├── scripts/                    Model builder, scan importer, artwork tools, screenshots
+├── worker/
+│   ├── index.ts                The Worker: answers /api/report, passes the rest to the files
+│   └── report.ts               Report rules, shared by the Worker, the app and the dev server
+├── scripts/                    Model builder, scan importer, artwork tools, screenshots, reports
 ├── docs/screenshots/           README images (npm run screenshots)
 └── src/
     ├── App.tsx                 Route table
@@ -329,8 +419,11 @@ time it opens with a connection.
     ├── storage.ts              Progress, review schedule and history (localStorage)
     ├── theme.ts · motion.ts    Theme setting and shared motion helpers
     ├── install.ts              Install prompt, platform detection, offline worker
+    ├── update.ts · report.ts   New-version check; sending and queueing problem reports
+    ├── offline.ts              Saving every file for offline use
+    ├── search.ts               The search index, ranking and recent searches
     ├── styles.css              Design tokens and all styles
-    ├── pages/                  Today, Learn, ViewPage, Practice, Scanning, Progress
+    ├── pages/                  Today, Learn, ViewPage, Practice, WeakSpots, Exam, Scanning, Progress
     ├── components/
     │   ├── Shell.tsx           Tab bar, rail, page header, cards
     │   ├── session.tsx         Shared question-screen pieces
@@ -339,6 +432,12 @@ time it opens with a connection.
     │   ├── Heart3D.tsx         The 3D viewer (three.js, lazy-loaded)
     │   ├── HeartQuiz.tsx       Quizzing on the 3D heart
     │   ├── LabelAll.tsx · MatchPairs.tsx · Workflow.tsx   Tests and procedures
+    │   ├── ReportProblem.tsx   The report link and form
+    │   ├── Sheet.tsx           The dialog used by reports, restore and the exam
+    │   ├── Search.tsx          The search dialog and its keyboard shortcut
+    │   ├── heartMotion.ts      3D heart camera moves, opening and blood flow
+    │   ├── Backup.tsx · OfflineCopy.tsx   Settings: backup and restore, offline copy
+    │   ├── UpdateNotice.tsx    The new-version notice and the version line in Settings
     │   └── motion.tsx          Hold-to-confirm and progress buttons, skeletons
     └── data/
         ├── echo/               The window-by-window echo views and their shape helpers

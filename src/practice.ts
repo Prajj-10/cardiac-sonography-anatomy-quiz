@@ -1,8 +1,10 @@
 import type { Diagram, QuizMode, RegionGroup, RegionStats } from './types';
 import { GROUP_LABELS } from './types';
 import { diagramById } from './data';
-import { topicUnits, windowOf, windows, type Hue } from './content';
+import { learnPath, topicUnits, windowOf, windows, type Hue } from './content';
+import { HEART_DIAGRAM_ID, unitName } from './data/heart3dQuiz';
 import {
+  askAbout,
   buildMixed,
   buildQuiz,
   modesForDiagram,
@@ -34,7 +36,7 @@ const echoViews = (): Diagram[] => windows.flatMap((w) => w.diagrams);
 
 const WHICH_VIEW = 'test:which-view';
 
-function whichView(d: Diagram): PickQuestion {
+export function whichView(d: Diagram): PickQuestion {
   const w = windowOf(d.id);
   const same = w ? w.diagrams : [];
   const choices = pickChoices(d, [same, echoViews()]).map((c) => ({ id: c.id, label: c.name }));
@@ -55,7 +57,7 @@ function whichView(d: Diagram): PickQuestion {
 
 const WHICH_WINDOW = 'test:which-window';
 
-function whichWindow(d: Diagram): PickQuestion {
+export function whichWindow(d: Diagram): PickQuestion {
   const w = windowOf(d.id)!;
   return {
     kind: 'pick',
@@ -195,10 +197,6 @@ export function dueUnitCount(stats: Record<string, RegionStats>): number {
   return unitsFromKeys(dueKeys(stats, Date.now())).length;
 }
 
-export function weakUnits(stats: Record<string, RegionStats>) {
-  return unitsFromKeys(weakKeys(stats, 5));
-}
-
 /** Everything due, most overdue first. */
 export function reviewSession(length = 20): SessionSpec {
   return {
@@ -211,15 +209,152 @@ export function reviewSession(length = 20): SessionSpec {
   };
 }
 
-/** The structures missed most often. */
-export function weakSession(): SessionSpec {
+/** View and window questions named by their progress keys. */
+function picksFromKeys(keys: string[]): PickQuestion[] {
+  return keys.flatMap((k) => {
+    const { diagramId, regionId } = splitKey(k);
+    const d = diagramById(regionId);
+    if (!d) return [];
+    if (diagramId === WHICH_VIEW) return [whichView(d)];
+    if (diagramId === WHICH_WINDOW && windowOf(d.id)) return [whichWindow(d)];
+    return [];
+  });
+}
+
+/** Questions for a list of progress keys: structures (asked twice, as find
+ *  and name) and view or window recognition, mixed together. */
+function fromKeys(keys: string[], stats: Record<string, RegionStats>, repeat: boolean): AnyQuestion[] {
+  const units = unitsFromKeys(keys);
+  const structures = units.length ? buildMixed(units, REVIEW_MODES, repeat ? Math.max(units.length * 2, 6) : units.length, stats) : [];
+  return shuffle([...structures, ...picksFromKeys(keys)]);
+}
+
+/** The structures and views missed most often (up to `limit`). */
+export function weakSession(limit = 10): SessionSpec {
   return {
     title: 'Weak spots',
-    build: (stats, only) => {
-      const units = only?.length ? unitsFromKeys(only) : weakUnits(stats);
-      return buildMixed(units, REVIEW_MODES, Math.max(units.length * 2, 6), stats);
-    },
+    build: (stats, only) => fromKeys(only?.length ? only : weakKeys(stats, limit), stats, !only?.length),
   };
+}
+
+/** Practice on a fixed set of progress keys, such as the questions missed in
+ *  a mock exam. */
+export function keysSession(title: string, keys: string[]): SessionSpec {
+  return { title, build: (stats, only) => fromKeys(only?.length ? only : keys, stats, false) };
+}
+
+// ------------------------------------------------------------------ weak spots
+
+export type WeakKind = 'structure' | 'console' | 'view' | 'window' | 'heart';
+
+export interface WeakItem {
+  key: string;
+  stat: RegionStats;
+  kind: WeakKind;
+  name: string;
+  /** Where it is asked: a view, a console, "Naming the view". */
+  where: string;
+  /** Where to study it. */
+  studyPath: string;
+}
+
+/** Everything currently weak, worst first, with names fit to show. */
+export function weakItems(stats: Record<string, RegionStats>): WeakItem[] {
+  return weakKeys(stats, 500).flatMap((key): WeakItem[] => {
+    const stat = stats[key];
+    const { diagramId, regionId } = splitKey(key);
+    if (diagramId === WHICH_VIEW || diagramId === WHICH_WINDOW) {
+      const d = diagramById(regionId);
+      if (!d) return [];
+      const view = diagramId === WHICH_VIEW;
+      return [{ key, stat, kind: view ? 'view' : 'window', name: d.name, where: view ? 'Naming the view' : 'Naming its window', studyPath: learnPath(d) }];
+    }
+    if (diagramId === HEART_DIAGRAM_ID) {
+      const name = unitName(regionId);
+      // A key the current heart no longer has (renamed or removed) is skipped.
+      if (name === regionId) return [];
+      return [{ key, stat, kind: 'heart', name, where: '3D heart', studyPath: '/learn/3d' }];
+    }
+    const d = diagramById(diagramId);
+    const r = d?.regions.find((x) => x.id === regionId);
+    if (!d || !r) return [];
+    const machine = d.section === 'machine';
+    return [
+      {
+        key,
+        stat,
+        kind: machine ? 'console' : 'structure',
+        name: r.name,
+        where: d.name,
+        studyPath: `${machine ? `/scanning/study/${d.id}` : learnPath(d)}?s=${encodeURIComponent(r.id)}`,
+      },
+    ];
+  });
+}
+
+// ------------------------------------------------------------------ mock exam
+
+export type ExamType = 'structure' | 'view' | 'window';
+
+export const EXAM_TYPE_LABELS: Record<ExamType, string> = {
+  structure: 'Structures',
+  view: 'Views',
+  window: 'Windows',
+};
+
+export interface ExamQuestion {
+  q: AnyQuestion;
+  type: ExamType;
+  /** The echo window the view belongs to, for the score by window. */
+  windowId: string;
+  choices: { id: string; label: string }[];
+  rightId: string;
+}
+
+/** Seconds allowed per question in a timed exam. */
+export const EXAM_SECONDS_PER_QUESTION = 45;
+
+/** A mock exam: multiple choice only, spread evenly over the three windows.
+ *  About 70% name an outlined structure, 15% name the view and 15% name the
+ *  window. Drawn at random, not from progress, so it samples everything. */
+export function buildExam(length: number): ExamQuestion[] {
+  const nView = Math.round(length * 0.15);
+  const nWindow = Math.round(length * 0.15);
+  const nStructure = length - nView - nWindow;
+  const out: ExamQuestion[] = [];
+
+  // Structures, taking each window in turn and avoiding repeated names.
+  const pools = windows.map((w) => shuffle(w.diagrams.flatMap((diagram) => diagram.regions.map((region) => ({ diagram, region, w })))));
+  const usedNames = new Set<string>();
+  for (let i = 0, misses = 0; out.length < nStructure && misses < 1000; i++) {
+    const pool = pools[i % pools.length];
+    const at = pool.findIndex((u) => !usedNames.has(u.region.name));
+    const unit = at >= 0 ? pool.splice(at, 1)[0] : pool.shift();
+    if (!unit) {
+      misses++;
+      continue;
+    }
+    usedNames.add(unit.region.name);
+    const q = askAbout(unit.diagram, unit.region, 'name');
+    out.push({
+      q,
+      type: 'structure',
+      windowId: unit.w.id,
+      choices: (q.choices ?? []).map((r) => ({ id: r.id, label: r.name })),
+      rightId: unit.region.id,
+    });
+  }
+
+  const views = echoViews();
+  for (const d of shuffle(views).slice(0, nView)) {
+    const q = whichView(d);
+    out.push({ q, type: 'view', windowId: windowOf(d.id)!.id, choices: q.choices, rightId: q.answerId });
+  }
+  for (const d of shuffle(views).slice(0, nWindow)) {
+    const q = whichWindow(d);
+    out.push({ q, type: 'window', windowId: windowOf(d.id)!.id, choices: q.choices, rightId: q.answerId });
+  }
+  return shuffle(out);
 }
 
 /** Ten questions across everything already practised, or everything if

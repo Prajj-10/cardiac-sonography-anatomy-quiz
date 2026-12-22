@@ -2,7 +2,7 @@ import { PenLine, Play } from 'lucide-react';
 import type { AppContext } from '../App';
 import type { Diagram } from '../types';
 import { diagramById } from '../data';
-import { linkTo } from '../router';
+import { linkTo, useQueryParam } from '../router';
 import { learnPath, plateFor, practicePath, scansFor, viewForPlate, viewForScan, windowOf } from '../content';
 import { CustomIcon } from '../icons';
 import { PageHeader } from '../components/Shell';
@@ -37,6 +37,8 @@ function relatedTabs(d: Diagram): { label: string; to: string; current: boolean 
 
 export function ViewPage({ ctx, id }: { ctx: AppContext; id: string }) {
   void ctx;
+  // A new `?s=` (from search, say) opens the view afresh with it selected.
+  const selectParam = useQueryParam('s');
   const d = diagramById(id);
   if (!d) return <NotFound />;
   const { eyebrow, back } = parentOf(d);
@@ -62,7 +64,7 @@ export function ViewPage({ ctx, id }: { ctx: AppContext; id: string }) {
         </nav>
       )}
       <Study
-        key={d.id}
+        key={`${d.id}?${selectParam ?? ''}`}
         diagram={d}
         actions={
           <>

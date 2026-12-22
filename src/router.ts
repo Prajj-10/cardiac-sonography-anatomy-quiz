@@ -21,18 +21,45 @@ export function goBack(fallback: string) {
   else navigate(fallback, { replace: true });
 }
 
-export function usePath(): string {
-  const [path, setPath] = useState(() => window.location.pathname);
+/** A value read from the location, kept current as the app navigates. */
+function useLocation<T>(read: () => T): T {
+  const [value, setValue] = useState(read);
   useEffect(() => {
-    const update = () => setPath(window.location.pathname);
+    const update = () => setValue(read);
     window.addEventListener('popstate', update);
     window.addEventListener(EVENT, update);
     return () => {
       window.removeEventListener('popstate', update);
       window.removeEventListener(EVENT, update);
     };
+    // `read` is a fresh function each render; it only ever reads the location.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return path;
+  return value;
+}
+
+export function usePath(): string {
+  return useLocation(() => window.location.pathname);
+}
+
+/** One `?name=` parameter of the current URL. */
+export function useQueryParam(name: string): string | null {
+  return useLocation(() => new URLSearchParams(window.location.search).get(name));
+}
+
+/** Navigate to a path that may end in `#id`, then bring that element into
+ *  view once the page has drawn it. */
+export function navigateTo(to: string) {
+  const [path, hash] = to.split('#');
+  navigate(path);
+  if (!hash) return;
+  let tries = 0;
+  const find = () => {
+    const el = document.getElementById(hash);
+    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    else if (++tries < 20) requestAnimationFrame(find);
+  };
+  requestAnimationFrame(find);
 }
 
 /** Click handler for an <a href>: plain clicks route in-app, modified

@@ -322,6 +322,8 @@ export function useSessionKeys(handlers: {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // A dialog over the session (such as a problem report) has the keys.
+      if (document.querySelector('dialog[open]')) return;
       const h = ref.current;
       if (/^[1-9]$/.test(e.key) && h.onChoice) {
         h.onChoice(Number(e.key) - 1);
