@@ -1,6 +1,7 @@
 import type { Diagram, QuizMode, Region, RegionStats } from './types';
 import { statsFor } from './storage';
 import { diagramById } from './data';
+import type { PlacementTask } from './data/doppler';
 
 /** A question about one structure (or control) on one diagram. */
 export interface Question {
@@ -34,13 +35,29 @@ export interface PickQuestion {
   explain: { name: string; note: string };
   /** A clue offered as the first hint. */
   clue?: string;
+  /** A fault drawn over the image, for an image-optimisation question. */
+  effect?: ImageEffect;
 }
 
-export type AnyQuestion = Question | PickQuestion;
+/** How an image can be shown wrongly set up: too dark, too bright, or dark
+ *  or washed out at one depth. */
+export type ImageEffect = 'dark' | 'bright' | 'far-dark' | 'near-bright' | 'mid-dark';
+
+/** A question answered by tapping a place on the image — where an M-mode
+ *  or Doppler cursor goes — rather than a structure. */
+export interface PlaceQuestion {
+  kind: 'place';
+  test: string;
+  diagram: Diagram;
+  task: PlacementTask;
+  stat: { diagramId: string; regionId: string };
+}
+
+export type AnyQuestion = Question | PickQuestion | PlaceQuestion;
 
 /** What a missed question is remembered as, so it can be asked again. */
 export function refOf(q: AnyQuestion): string {
-  return q.kind === 'pick' ? `${q.stat.diagramId}/${q.stat.regionId}` : `${q.diagram.id}/${q.region.id}`;
+  return q.kind === 'region' ? `${q.diagram.id}/${q.region.id}` : `${q.stat.diagramId}/${q.stat.regionId}`;
 }
 
 function shuffle<T>(items: T[]): T[] {

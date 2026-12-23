@@ -1,4 +1,6 @@
-import { Play } from 'lucide-react';
+import { ListOrdered, Play } from 'lucide-react';
+import { FINDINGS } from '../data/echo/pathology';
+import { PROTOCOL_STEPS } from '../data/protocol';
 import type { AppContext } from '../App';
 import type { RegionGroup } from '../types';
 import { linkTo } from '../router';
@@ -80,6 +82,20 @@ export function LearnHome({ ctx }: { ctx: AppContext }) {
             eyebrow="Illustrations"
             title="Illustrated plates"
             meta={`${plates.length} labelled drawings`}
+          />
+          <LinkCard
+            to="/learn/findings"
+            thumb={<Thumb diagram={FINDINGS[0].diagram} />}
+            eyebrow="Findings"
+            title="Abnormal findings"
+            meta={`${FINDINGS.length} common findings, each beside its normal view`}
+          />
+          <LinkCard
+            to="/learn/order"
+            thumb={<ListOrdered aria-hidden="true" />}
+            eyebrow="Protocol"
+            title="Standard exam order"
+            meta={`The ${PROTOCOL_STEPS.length} views of a full study, in order`}
           />
           {scans.length > 0 && (
             <LinkCard

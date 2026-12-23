@@ -1,15 +1,15 @@
 import type { Diagram } from '../../types';
-import { art, echoView, type Part } from './build';
+import { art, echoView, type Part, type ViewSpec } from './build';
 import { band, circle, ring, smooth, type Pt } from './geom';
 import { N } from './notes';
 import { tube } from './shared';
 
-const APICAL = {
+export const APICAL = {
   window: 'Apical',
   position: '5th intercostal space, lateral to the breast, over the apex beat — patient in steep left lateral decubitus',
 };
 
-const APEX_UP = { kind: 'cross' as const, up: 'Inferior', down: 'Superior', left: 'Right', right: 'Left' };
+export const APEX_UP = { kind: 'cross' as const, up: 'Inferior', down: 'Superior', left: 'Right', right: 'Left' };
 
 /** The four-chamber walls shared by A4C and A5C: the RV on the left of the
  *  screen, LV on the right, apex at the top. */
@@ -28,41 +28,161 @@ function ventricles(lvBase: number): Part[] {
 
 // ================================================================ A4C
 
-export const a4cView: Diagram = echoView(
-  {
-    id: 'echo-a4c',
-    name: 'A4C',
-    subtitle: 'Apical four chamber — all four chambers, both AV valves',
-    orientation:
-      'Apex at the top, the right heart on the left of the screen and the left heart on the right. The two AV valves sit side by side across the middle, with the tricuspid hinged a little nearer the apex than the mitral — the offset that tells them apart. The atria are in the far field, the interatrial septum between them.',
-    orient: APEX_UP,
-    echo: { ...APICAL, marker: 'About 3 o’clock, toward the patient’s left' },
-  },
-  [
+/** How much bigger than normal each chamber is drawn: 1 is the normal A4C.
+ *  The ventricles widen away from the septum; the atria grow from the middle
+ *  of the AV plane. Used for the abnormal-findings views. */
+export interface ChamberScale {
+  rv?: number;
+  lv?: number;
+  ra?: number;
+  la?: number;
+}
+
+/** The A4C parts, with each chamber scaled. At the defaults the numbers come
+ *  out exactly as drawn, so the normal view is unchanged. */
+export function fourChamberParts({ rv = 1, lv = 1, ra = 1, la = 1 }: ChamberScale = {}): Part[] {
+  const R = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [330 + (x - 330) * rv, y]);
+  const L = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [330 + (x - 330) * lv, y]);
+  const RA = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [330 + (x - 330) * ra, 345 + (y - 345) * ra]);
+  const LA = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [330 + (x - 330) * la, 345 + (y - 345) * la]);
+  const atria = Math.max(ra, la);
+  return [
     { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: N.rv, confusableWith: ['lv', 'ra'],
-      d: smooth([[322, 175], [296, 185], [262, 232], [246, 292], [250, 336], [290, 342], [322, 336], [324, 250]]) },
+      d: smooth(R([[322, 175], [296, 185], [262, 232], [246, 292], [250, 336], [290, 342], [322, 336], [324, 250]])) },
     { id: 'lv', name: 'Left ventricle', abbr: 'LV', group: 'chamber', tone: 'blood', note: N.lv, confusableWith: ['rv', 'la'],
-      d: smooth([[338, 150], [362, 138], [392, 160], [414, 215], [422, 280], [414, 330], [380, 340], [340, 338], [336, 250]]) },
+      d: smooth(L([[338, 150], [362, 138], [392, 160], [414, 215], [422, 280], [414, 330], [380, 340], [340, 338], [336, 250]])) },
     { id: 'ra', name: 'Right atrium', abbr: 'RA', group: 'chamber', tone: 'blood', note: N.ra, confusableWith: ['la', 'rv'],
-      d: smooth([[244, 352], [290, 348], [324, 352], [324, 440], [300, 470], [250, 462], [226, 410]]) },
+      d: smooth(RA([[244, 352], [290, 348], [324, 352], [324, 440], [300, 470], [250, 462], [226, 410]])) },
     { id: 'la', name: 'Left atrium', abbr: 'LA', group: 'chamber', tone: 'blood', note: N.la, confusableWith: ['ra', 'lv'],
-      d: smooth([[336, 352], [380, 348], [426, 354], [440, 410], [416, 462], [360, 472], [336, 440]]) },
-    art(band([[244, 346], [222, 410], [248, 472], [300, 482], [322, 474]], 8), 'muscle'),
-    art(band([[426, 350], [448, 410], [420, 472], [360, 484], [338, 474]], 8), 'muscle'),
-    ...ventricles(342),
+      d: smooth(LA([[336, 352], [380, 348], [426, 354], [440, 410], [416, 462], [360, 472], [336, 440]])) },
+    art(band(RA([[244, 346], [222, 410], [248, 472], [300, 482], [322, 474]]), 8), 'muscle'),
+    art(band(LA([[426, 350], [448, 410], [420, 472], [360, 484], [338, 474]]), 8), 'muscle'),
+    { id: 'lv-apex', name: 'LV apex', group: 'wall', tone: 'muscle', note: N.lvApex, confusableWith: ['antlat-wall', 'inf-ivs'],
+      d: band(L([[322, 140], [340, 118], [370, 118], [400, 146]]), 15) },
+    { id: 'antlat-wall', name: 'Anterolateral LV wall', group: 'wall', tone: 'muscle', note: N.antLatLvWall, confusableWith: ['inf-ivs', 'lat-rv-wall'],
+      d: band(L([[400, 148], [425, 215], [434, 285], [424, 342]]), 15) },
+    { id: 'lat-rv-wall', name: 'Lateral RV wall', group: 'wall', tone: 'muscle', note: N.latRvWall, confusableWith: ['antlat-wall', 'inf-ivs'],
+      d: band(R([[318, 168], [285, 182], [250, 232], [236, 296], [240, 342]]), 9) },
+    { id: 'atvl', name: 'Anterior tricuspid valve leaflet', abbr: 'ATVL', group: 'valve', tone: 'valve', note: N.atvl, confusableWith: ['stvl', 'pmvl'],
+      d: band(R([[242, 342], [258, 318], [268, 304]]), [6, 3.5]) },
     { id: 'inf-ivs', name: 'Inferior interventricular septum', abbr: 'IVS', group: 'septum', tone: 'muscle', note: `${N.infIvs} The septum seen in A4C.`, confusableWith: ['antlat-wall', 'ias'],
       d: band([[330, 132], [330, 230], [330, 338]], 16) },
     { id: 'moderator-band', name: 'Moderator band', group: 'apparatus', tone: 'muscle', note: N.moderatorBand, confusableWith: ['lat-rv-wall', 'inf-ivs'],
-      d: band([[324, 210], [295, 226], [262, 244]], 7) },
+      d: band(R([[324, 210], [295, 226], [262, 244]]), 7) },
     { id: 'stvl', name: 'Septal tricuspid valve leaflet', abbr: 'STVL', group: 'valve', tone: 'valve', note: N.stvl, confusableWith: ['atvl', 'amvl'],
       d: band([[322, 326], [310, 304], [302, 292]], [6, 3.5]) },
     { id: 'amvl', name: 'Anterior mitral valve leaflet', abbr: 'AMVL', group: 'valve', tone: 'valve', note: N.amvl, confusableWith: ['pmvl', 'stvl'],
       d: band([[338, 340], [350, 314], [357, 300]], [6, 3.5]) },
     { id: 'pmvl', name: 'Posterior mitral valve leaflet', abbr: 'PMVL', group: 'valve', tone: 'valve', note: N.pmvl, confusableWith: ['amvl', 'atvl'],
-      d: band([[422, 344], [410, 318], [400, 305]], [6, 3.5]) },
+      d: band(L([[422, 344], [410, 318], [400, 305]]), [6, 3.5]) },
     { id: 'ias', name: 'Interatrial septum', abbr: 'IAS', group: 'septum', tone: 'muscle', note: N.ias, confusableWith: ['inf-ivs'],
-      d: band([[330, 350], [330, 462]], 8) },
-    ...tube([[350, 476], [352, 548]], 14, { id: 'rspv', name: 'Right superior pulmonary vein', group: 'vessel', note: N.rspv, confusableWith: ['la'] }),
+      d: band([[330, 350], [330, 345 + 117 * atria]], 8) },
+    ...tube(LA([[350, 476], [352, 548]]), 14, { id: 'rspv', name: 'Right superior pulmonary vein', group: 'vessel', note: N.rspv, confusableWith: ['la'] }),
+  ];
+}
+
+export const A4C_SPEC: ViewSpec = {
+  id: 'echo-a4c',
+  name: 'A4C',
+  subtitle: 'Apical four chamber — all four chambers, both AV valves',
+  orientation:
+    'Apex at the top, the right heart on the left of the screen and the left heart on the right. The two AV valves sit side by side across the middle, with the tricuspid hinged a little nearer the apex than the mitral — the offset that tells them apart. The atria are in the far field, the interatrial septum between them.',
+  orient: APEX_UP,
+  echo: { ...APICAL, marker: 'About 3 o’clock, toward the patient’s left' },
+};
+
+export const a4cView: Diagram = echoView(A4C_SPEC, fourChamberParts());
+
+// ================================================================ RV-focused A4C
+
+/** Not on the worksheets: drawn from the standard description of the view
+ *  (ASE right heart guideline). The LV apex sits in the middle of the sector
+ *  and the RV is opened out to its widest, lateral wall and all. */
+export const rvFocusedView: Diagram = echoView(
+  {
+    id: 'echo-a4c-rv',
+    name: 'RV-focused A4C',
+    subtitle: 'Apical four chamber centred on the right ventricle',
+    orientation:
+      'A4C with the transducer moved toward the patient’s left until the right ventricle is at its widest: the LV apex sits in the middle of the sector and the whole RV lateral wall is in view, where a standard A4C often cuts it off. The view for RV size — the basal and mid diameters and the length are measured here — and for TAPSE and tissue Doppler at the lateral tricuspid annulus.',
+    orient: APEX_UP,
+    echo: { ...APICAL, marker: 'About 3 o’clock, toward the patient’s left', howTo: 'From A4C, slide or rotate the transducer laterally until the RV is at its widest with the LV apex in the middle of the sector' },
+  },
+  [
+    { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: `${N.rv} Seen at its widest here, so it is the view it is measured in.`, confusableWith: ['lv', 'ra'],
+      d: smooth([[326, 156], [290, 166], [242, 208], [212, 268], [204, 330], [246, 344], [300, 346], [336, 342], [334, 250]]) },
+    { id: 'lv', name: 'Left ventricle', abbr: 'LV', group: 'chamber', tone: 'blood', note: N.lv, confusableWith: ['rv', 'la'],
+      d: smooth([[346, 140], [372, 132], [410, 162], [436, 226], [446, 300], [430, 342], [388, 350], [356, 346], [350, 250]]) },
+    { id: 'ra', name: 'Right atrium', abbr: 'RA', group: 'chamber', tone: 'blood', note: N.ra, confusableWith: ['la', 'rv'],
+      d: smooth([[200, 360], [264, 352], [334, 358], [336, 436], [300, 472], [232, 466], [194, 420]]) },
+    { id: 'la', name: 'Left atrium', abbr: 'LA', group: 'chamber', tone: 'blood', note: N.la, confusableWith: ['ra', 'lv'],
+      d: smooth([[350, 362], [404, 356], [446, 364], [458, 414], [432, 456], [376, 464], [350, 436]]) },
+    art(band([[198, 352], [180, 420], [222, 478], [302, 484], [334, 470]], 8), 'muscle'),
+    art(band([[446, 356], [470, 414], [440, 468], [374, 476], [352, 466]], 8), 'muscle'),
+    { id: 'lv-apex', name: 'LV apex', group: 'wall', tone: 'muscle', note: N.lvApex, confusableWith: ['inf-ivs', 'lat-rv-wall'],
+      d: band([[338, 136], [354, 116], [384, 116], [414, 144]], 15) },
+    // Often cut off at the edge of the sector in this view, so drawn but not
+    // asked about.
+    art(band([[414, 146], [446, 216], [458, 296], [446, 350]], 15), 'muscle'),
+    { id: 'lat-rv-wall', name: 'Lateral RV wall', group: 'wall', tone: 'muscle', note: `${N.latRvWall} The whole wall is in view here, base to apex.`, confusableWith: ['inf-ivs', 'moderator-band'],
+      d: band([[330, 144], [286, 154], [232, 200], [198, 264], [188, 334], [194, 350]], 10) },
+    { id: 'inf-ivs', name: 'Inferior interventricular septum', abbr: 'IVS', group: 'septum', tone: 'muscle', note: N.infIvs, confusableWith: ['lat-rv-wall', 'ias'],
+      d: band([[340, 128], [342, 236], [344, 346]], 16) },
+    { id: 'moderator-band', name: 'Moderator band', group: 'apparatus', tone: 'muscle', note: N.moderatorBand, confusableWith: ['lat-rv-wall', 'inf-ivs'],
+      d: band([[336, 212], [290, 230], [240, 250]], 7) },
+    { id: 'atvl', name: 'Anterior tricuspid valve leaflet', abbr: 'ATVL', group: 'valve', tone: 'valve', note: N.atvl, confusableWith: ['stvl', 'pmvl'],
+      d: band([[200, 350], [220, 326], [234, 312]], [6, 3.5]) },
+    { id: 'stvl', name: 'Septal tricuspid valve leaflet', abbr: 'STVL', group: 'valve', tone: 'valve', note: N.stvl, confusableWith: ['atvl', 'amvl'],
+      d: band([[336, 340], [322, 316], [314, 304]], [6, 3.5]) },
+    { id: 'amvl', name: 'Anterior mitral valve leaflet', abbr: 'AMVL', group: 'valve', tone: 'valve', note: N.amvl, confusableWith: ['pmvl', 'stvl'],
+      d: band([[352, 352], [364, 328], [372, 314]], [6, 3.5]) },
+    { id: 'pmvl', name: 'Posterior mitral valve leaflet', abbr: 'PMVL', group: 'valve', tone: 'valve', note: N.pmvl, confusableWith: ['amvl', 'atvl'],
+      d: band([[442, 354], [430, 330], [420, 318]], [6, 3.5]) },
+    { id: 'ias', name: 'Interatrial septum', abbr: 'IAS', group: 'septum', tone: 'muscle', note: N.ias, confusableWith: ['inf-ivs'],
+      d: band([[344, 360], [344, 462]], 8) },
+  ],
+);
+
+// ================================================================ coronary sinus
+
+/** Not on the worksheets: A4C tilted posteriorly, from the standard
+ *  description of the view. The left atrium and mitral valve drop out and
+ *  the coronary sinus runs across the bottom of the heart into the RA. */
+export const coronarySinusView: Diagram = echoView(
+  {
+    id: 'echo-a4c-cs',
+    name: 'Coronary sinus view',
+    subtitle: 'Apical coronary sinus view — A4C tilted back, the coronary sinus in its length',
+    orientation:
+      'A4C with the beam tilted back, behind the mitral valve: the left atrium drops out and the coronary sinus appears in its length, running along the back of the heart in the AV groove from the right of the screen and opening into the right atrium near the tricuspid valve.',
+    orient: APEX_UP,
+    echo: { ...APICAL, marker: 'About 3 o’clock, toward the patient’s left', howTo: 'From A4C, tilt the beam posteriorly (the tail of the transducer up toward the ceiling) until the left atrium disappears' },
+  },
+  [
+    { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: N.rv, confusableWith: ['lv', 'ra'],
+      d: smooth([[322, 175], [296, 185], [262, 232], [246, 292], [250, 336], [290, 342], [322, 336], [324, 250]]) },
+    { id: 'lv', name: 'Left ventricle', abbr: 'LV', group: 'chamber', tone: 'blood', note: `${N.lv} Cut behind the mitral valve here, so no leaflets show.`, confusableWith: ['rv', 'ra'],
+      d: smooth([[338, 150], [362, 138], [392, 160], [414, 215], [422, 280], [418, 330], [380, 346], [340, 346], [336, 250]]) },
+    { id: 'ra', name: 'Right atrium', abbr: 'RA', group: 'chamber', tone: 'blood', note: N.ra, confusableWith: ['rv', 'coronary-sinus'],
+      d: smooth([[244, 352], [290, 348], [324, 354], [328, 420], [300, 466], [250, 462], [226, 410]]) },
+    art(band([[244, 346], [222, 410], [248, 472], [300, 478], [330, 440]], 8), 'muscle'),
+    // The LV's outer wall is the inferolateral side here rather than the
+    // anterolateral, so it is drawn but not asked about.
+    art(band([[322, 140], [340, 118], [370, 118], [400, 146], [425, 215], [434, 285], [424, 342]], 15), 'muscle'),
+    { id: 'lat-rv-wall', name: 'Lateral RV wall', group: 'wall', tone: 'muscle', note: N.latRvWall, confusableWith: ['inf-ivs'],
+      d: band([[318, 168], [285, 182], [250, 232], [236, 296], [240, 342]], 9) },
+    { id: 'atvl', name: 'Anterior tricuspid valve leaflet', abbr: 'ATVL', group: 'valve', tone: 'valve', note: N.atvl, confusableWith: ['stvl'],
+      d: band([[242, 342], [258, 318], [268, 304]], [6, 3.5]) },
+    { id: 'inf-ivs', name: 'Inferior interventricular septum', abbr: 'IVS', group: 'septum', tone: 'muscle', note: N.infIvs, confusableWith: ['antlat-wall'],
+      d: band([[330, 132], [330, 230], [330, 344]], 16) },
+    { id: 'stvl', name: 'Septal tricuspid valve leaflet', abbr: 'STVL', group: 'valve', tone: 'valve', note: N.stvl, confusableWith: ['atvl'],
+      d: band([[322, 334], [310, 312], [302, 300]], [6, 3.5]) },
+    art(band([[338, 354], [380, 356], [420, 348], [432, 334]], 8), 'muscle'),
+    ...tube([[478, 366], [440, 382], [392, 392], [348, 398], [314, 404]], 20, {
+      id: 'coronary-sinus', name: 'Coronary sinus', abbr: 'CS', group: 'vessel',
+      note: `${N.coronarySinus.replace('Seen end-on here; a', 'A')} Seen here in its length, running into the right atrium.`,
+      confusableWith: ['ra'],
+    }),
   ],
 );
 
@@ -210,4 +330,4 @@ export const a2cView: Diagram = echoView(
   ],
 );
 
-export const apicalViews: Diagram[] = [a4cView, a5cView, a3cView, a2cView, apicalLongAxisView];
+export const apicalViews: Diagram[] = [a4cView, rvFocusedView, coronarySinusView, a5cView, a3cView, a2cView, apicalLongAxisView];

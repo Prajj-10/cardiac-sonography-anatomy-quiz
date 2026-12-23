@@ -134,7 +134,7 @@ export interface Diagram {
    *  Coordinates are in viewBox units, so regions are authored over the pixels. */
   image?: { href: string; x: number; y: number; width: number; height: number };
   /** Home-screen grouping. Defaults to the illustrated set. */
-  section?: 'illustrated' | 'scan' | 'machine';
+  section?: 'illustrated' | 'scan' | 'machine' | 'finding';
   /** Which console this belongs to, for the machine views. Groups the home
    *  screen and scopes the cross-machine questions to two different makes. */
   machine?: string;

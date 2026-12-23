@@ -97,6 +97,31 @@ export function band(pts: Pt[], width: number | [number, number]): string {
   return d;
 }
 
+/** One stretch of a band, square-ended, from control point `from` to control
+ *  point `to` of the same curve. Neighbouring stretches meet edge to edge, so
+ *  one long vessel can be split into parts (ascending aorta, arch,
+ *  descending aorta) with no gap or overlap where they join. */
+export function strip(pts: Pt[], width: number, from: number, to: number): string {
+  const perSeg = 12;
+  const s = sample(pts, perSeg);
+  const a = from * perSeg;
+  const b = Math.min(s.length - 1, to * perSeg);
+  const left: Pt[] = [];
+  const right: Pt[] = [];
+  for (let i = a; i <= b; i++) {
+    const p = s[Math.max(0, i - 1)];
+    const q = s[Math.min(s.length - 1, i + 1)];
+    let nx = -(q[1] - p[1]);
+    let ny = q[0] - p[0];
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    left.push([s[i][0] + (nx * width) / 2, s[i][1] + (ny * width) / 2]);
+    right.push([s[i][0] - (nx * width) / 2, s[i][1] - (ny * width) / 2]);
+  }
+  return `M ${[...left, ...right.reverse()].map(fp).join(' L ')} Z`;
+}
+
 /** Several bands as one shape — chordae, or a vessel's two walls. */
 export function bands(...ds: string[]): string {
   return ds.join(' ');
@@ -208,4 +233,42 @@ export function furniture(o: Orientation): { art: Decoration[]; labels: ArtLabel
   });
   art.push({ d: circle([APEX[0] + 24, APEX[1] - 4], 4), fill: 'none', stroke: INK, strokeWidth: 1.6 });
   return { art, labels };
+}
+
+/** A path shrunk toward the transducer by `k`, as when the depth is
+ *  increased: everything moves up the sector and gets smaller. Handles the
+ *  commands the builders here produce (M, L, C, A, their relative forms, Z). */
+export function deepen(d: string, k: number): string {
+  const tokens = d.match(/[MLCAZmlcaz]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
+  const out: string[] = [];
+  let cmd = '';
+  let args: number[] = [];
+  const size: Record<string, number> = { m: 2, l: 2, c: 6, a: 7, z: 0 };
+  const flush = () => {
+    const lower = cmd.toLowerCase();
+    const n = size[lower];
+    if (n === undefined) return;
+    const rel = cmd === lower;
+    if (n === 0) {
+      out.push(cmd);
+      return;
+    }
+    for (let i = 0; i < args.length; i += n) {
+      const g = args.slice(i, i + n);
+      const pt = (x: number, y: number) => (rel ? [f(x * k), f(y * k)] : [f(APEX[0] + (x - APEX[0]) * k), f(APEX[1] + (y - APEX[1]) * k)]);
+      let mapped: number[];
+      if (lower === 'a') mapped = [f(g[0] * k), f(g[1] * k), g[2], g[3], g[4], ...pt(g[5], g[6])];
+      else mapped = g.flatMap((_, j) => (j % 2 ? [] : pt(g[j], g[j + 1])));
+      out.push(`${i === 0 ? cmd : ''} ${mapped.join(' ')}`.trim());
+    }
+  };
+  for (const t of tokens) {
+    if (/[A-Za-z]/.test(t)) {
+      flush();
+      cmd = t;
+      args = [];
+    } else args.push(Number(t));
+  }
+  flush();
+  return out.join(' ');
 }

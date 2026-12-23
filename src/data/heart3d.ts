@@ -18,8 +18,11 @@ export const HEART_GROUP_LABELS: Record<HeartGroup, string> = {
   wall: 'Walls & myocardium',
   valve: 'Valves',
   apparatus: 'Papillary muscles',
-  artery: 'Great arteries',
-  vein: 'Great veins',
+  // Grouped by colour, which follows the blood each vessel carries, not by
+  // artery or vein: the pulmonary arteries are blue and the pulmonary veins
+  // red. The labels say so, so a pulmonary vein is never called an artery.
+  artery: 'Great vessels · oxygen-rich',
+  vein: 'Great vessels · oxygen-poor',
   coronary: 'Coronary arteries',
   'cardiac-vein': 'Cardiac veins',
   fibrous: 'Ligaments',
@@ -60,25 +63,25 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Right atrium',
     group: 'chamber',
     note: 'Receives the systemic venous return from the superior and inferior venae cavae and the coronary sinus. Shown here as its blood pool — the space, not the wall.',
-    views: 'A4C, PSAX at aortic valve, RV inflow, subcostal 4C and IVC',
+    views: 'A4C, RV-focused A4C, coronary sinus view, PSAX at aortic valve, RV inflow, subcostal 4C and IVC',
   },
   'la-cavity': {
     name: 'Left atrium',
     group: 'chamber',
     note: 'Receives the four pulmonary veins. The most posterior chamber, which is why it sits at the bottom of a parasternal view and at the far field of an apical one.',
-    views: 'PLAX, A4C, A2C, A3C, PSAX at aortic valve',
+    views: 'PLAX, A4C, A2C, A3C, PSAX at aortic valve, suprasternal long and short axis',
   },
   'rv-cavity': {
     name: 'Right ventricle',
     group: 'chamber',
     note: 'The most anterior chamber, directly behind the sternum. Crescent-shaped in short axis because it wraps around the septal side of the LV.',
-    views: 'PLAX (as the RVOT), A4C, PSAX, subcostal 4C',
+    views: 'PLAX (as the RVOT), A4C, RV-focused A4C, PSAX, subcostal 4C',
   },
   'lv-cavity': {
     name: 'Left ventricle',
     group: 'chamber',
     note: 'A truncated ellipsoid, round in short axis. Its long axis runs from the mitral annulus to the apex, pointing left, anterior and inferior — which is why the apical window is found where the apex beat is.',
-    views: 'Every standard view',
+    views: 'PLAX, every apical view, PSAX from the mitral valve to the apex, subcostal 4C and short axis',
   },
 
   // ---------------------------------------------------------------- walls
@@ -203,27 +206,31 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Ascending aorta',
     group: 'artery',
     note: 'From the aortic valve to the arch. Measured at the sinuses and the sinotubular junction in PLAX.',
-    views: 'PLAX, A5C, A3C, apical long axis',
+    views: 'PLAX, A5C, A3C, apical long axis, suprasternal long axis',
   },
   'aorta-arch': {
     name: 'Aortic arch',
     group: 'artery',
     note: 'Arches posteriorly and to the left over the pulmonary bifurcation, giving off the three head and arm vessels. Seen from the suprasternal notch.',
+    views: 'Suprasternal long axis (in its length) and short axis (cut across)',
   },
   brachiocephalic: {
     name: 'Brachiocephalic artery',
     group: 'artery',
     note: 'First branch of the arch, dividing into the right subclavian and right common carotid.',
+    views: 'Suprasternal long axis',
   },
   'l-common-carotid': {
     name: 'Left common carotid artery',
     group: 'artery',
     note: 'Second branch of the arch.',
+    views: 'Suprasternal long axis',
   },
   'l-subclavian': {
     name: 'Left subclavian artery',
     group: 'artery',
     note: 'Third and last branch of the arch. Coarctation usually sits just beyond it.',
+    views: 'Suprasternal long axis',
   },
   'pulmonary-trunk': {
     name: 'Pulmonary trunk',
@@ -236,7 +243,7 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Right pulmonary artery',
     group: 'vein',
     note: 'Passes behind the ascending aorta and the SVC. In the bifurcation view it heads off to the left of the screen.',
-    views: 'PSAX at the bifurcation',
+    views: 'PSAX at the bifurcation, suprasternal long axis (cut across) and short axis (in its length)',
   },
   lpa: {
     name: 'Left pulmonary artery',
@@ -248,6 +255,7 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Superior vena cava',
     group: 'vein',
     note: 'Returns blood from the head and arms to the top of the right atrium.',
+    views: 'Suprasternal short axis',
   },
   ivc: {
     name: 'Inferior vena cava',
@@ -259,22 +267,25 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Right superior pulmonary vein',
     group: 'artery',
     note: 'Carries oxygenated blood — red, though it is a vein. The pulmonary vein most often seen in A4C, entering the LA beside the interatrial septum; PW here gives the pulmonary vein flow pattern.',
-    views: 'A4C',
+    views: 'A4C, suprasternal short axis',
   },
   ripv: {
     name: 'Right inferior pulmonary vein',
     group: 'artery',
     note: 'Enters the back of the left atrium low on the right.',
+    views: 'Suprasternal short axis',
   },
   lspv: {
     name: 'Left superior pulmonary vein',
     group: 'artery',
     note: 'Enters the left atrium just below the left auricle — the ridge between them is a common mimic of thrombus.',
+    views: 'Suprasternal short axis',
   },
   lipv: {
     name: 'Left inferior pulmonary vein',
     group: 'artery',
     note: 'Enters the back of the left atrium low on the left.',
+    views: 'Suprasternal short axis',
   },
   'lig-arteriosum': {
     name: 'Ligamentum arteriosum',
@@ -329,7 +340,7 @@ export const HEART_PARTS: Record<string, HeartPart> = {
     name: 'Coronary sinus',
     group: 'cardiac-vein',
     note: 'Collects most of the heart’s venous blood and drains into the right atrium. Seen in cross section behind the mitral annulus in PLAX; a dilated one suggests a persistent left SVC.',
-    views: 'PLAX, A2C',
+    views: 'PLAX, A2C, coronary sinus view (in its length)',
   },
   'great-cardiac-vein': {
     name: 'Great cardiac vein',
@@ -425,7 +436,7 @@ export const MYO_SEGMENTS: { id: string; name: string; note: string; views: stri
     id: 'rv-lateral',
     name: 'Right ventricle — lateral wall',
     note: 'The free wall at the acute margin of the heart, out to the patient\u2019s right. The RV wall farthest from the septum in A4C — where TAPSE and RV free wall strain are measured.',
-    views: 'A4C, A5C, subcostal 4C',
+    views: 'A4C, RV-focused A4C (the whole wall), A5C, subcostal 4C',
   },
 ];
 

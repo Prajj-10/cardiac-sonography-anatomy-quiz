@@ -13,8 +13,10 @@ import {
   shuffle,
   type AnyQuestion,
   type PickQuestion,
+  type Question,
 } from './quiz';
 import { dueKeys, splitKey, statsFor, weakKeys } from './storage';
+import { SKILL_POOLS, skillItemName, skillPoolOf, skillStudyPath, SKILL_TEST_WHERE } from './skills';
 
 /** The practice tests. Each one is a source of questions; the question
  *  screen, results and progress tracking are shared, so adding a test means
@@ -79,21 +81,27 @@ function orderByPriority(ids: string[], statDiagram: string, stats: Record<strin
   );
 }
 
-function pickSession(
+function poolSession(
   statDiagram: string,
-  make: (d: Diagram) => PickQuestion,
+  ids: () => string[],
+  make: (id: string) => AnyQuestion | undefined,
   length: number,
 ): SessionSpec['build'] {
+  const all = (list: string[]) => list.flatMap((id) => make(id) ?? []);
   return (stats, only) => {
-    const ids = echoViews().map((d) => d.id);
-    if (only?.length) return ids.filter((id) => only.includes(`${statDiagram}/${id}`)).map((id) => make(diagramById(id)!));
-    // The most overdue views first, shuffled so the order cannot be learnt;
-    // a longer session (a timed round) then cycles through all of them again.
-    const ordered = orderByPriority(ids, statDiagram, stats);
+    const pool = ids();
+    if (only?.length) return all(pool.filter((id) => only.includes(`${statDiagram}/${id}`)));
+    // The most overdue first, shuffled so the order cannot be learnt; a
+    // longer session (a timed round) then cycles through all of them again.
+    const ordered = orderByPriority(pool, statDiagram, stats);
     const out = shuffle(ordered.slice(0, Math.min(length, ordered.length)));
     while (out.length < length) out.push(...shuffle(ordered));
-    return out.slice(0, length).map((id) => make(diagramById(id)!));
+    return all(out.slice(0, length));
   };
+}
+
+function pickSession(statDiagram: string, make: (d: Diagram) => PickQuestion, length: number): SessionSpec['build'] {
+  return poolSession(statDiagram, () => echoViews().map((d) => d.id), (id) => make(diagramById(id)!), length);
 }
 
 // ------------------------------------------------------------------ registry
@@ -106,8 +114,10 @@ export interface PracticeTest {
   blurb: string;
   kind: TestKind;
   /** Icon name from lucide-react, or a custom icon. */
-  icon: 'view' | 'window' | 'label' | 'match' | 'review' | 'timer';
+  icon: 'view' | 'window' | 'label' | 'match' | 'review' | 'timer' | 'placement' | 'knobs' | 'values' | 'findings' | 'order';
   hue: Hue;
+  /** Scanning skills are listed apart from the recognition tests. */
+  skill?: boolean;
 }
 
 export const TESTS: PracticeTest[] = [
@@ -143,7 +153,58 @@ export const TESTS: PracticeTest[] = [
     icon: 'match',
     hue: 'orchid',
   },
+  {
+    id: 'placement',
+    title: 'Doppler and M-mode placement',
+    blurb: 'Place the M-mode cursor, CW line or PW sample volume on the view, as you would on the scanner.',
+    kind: 'questions',
+    icon: 'placement',
+    hue: 'indigo',
+    skill: true,
+  },
+  {
+    id: 'knobs',
+    title: 'Image optimisation',
+    blurb: 'A problem with the image or the Doppler trace. Choose the control that fixes it.',
+    kind: 'questions',
+    icon: 'knobs',
+    hue: 'teal',
+    skill: true,
+  },
+  {
+    id: 'normal-values',
+    title: 'Normal values',
+    blurb: 'Normal ranges and cut-offs for the chambers, the right heart and diastolic function, from the ASE guidelines.',
+    kind: 'questions',
+    icon: 'values',
+    hue: 'violet',
+    skill: true,
+  },
+  {
+    id: 'pathology',
+    title: 'Abnormal findings',
+    blurb: 'A standard view, sometimes with something wrong. Name the finding, or say it is normal.',
+    kind: 'questions',
+    icon: 'findings',
+    hue: 'orchid',
+    skill: true,
+  },
+  {
+    id: 'protocol',
+    title: 'Exam order',
+    blurb: 'Which view comes next in a standard study, window by window.',
+    kind: 'questions',
+    icon: 'order',
+    hue: 'slate',
+    skill: true,
+  },
 ];
+
+/** How many different questions a test has, for its length options. */
+export function testPoolSize(id: string): number {
+  const pool = SKILL_POOLS[id];
+  return pool ? pool.ids().length : echoViews().length;
+}
 
 export const testById = (id: string) => TESTS.find((t) => t.id === id);
 
@@ -156,6 +217,9 @@ export function testSession(id: string, length: number, timed: boolean): Session
     return { title: 'Which view is this?', build: pickSession(WHICH_VIEW, whichView, n), timeLimit };
   if (id === 'which-window')
     return { title: 'Identify the window', build: pickSession(WHICH_WINDOW, whichWindow, n), timeLimit };
+  const pool = SKILL_POOLS[id];
+  const test = testById(id);
+  if (pool && test) return { title: test.title, build: poolSession(`test:${id}`, pool.ids, pool.make, n), timeLimit };
   return undefined;
 }
 
@@ -209,10 +273,15 @@ export function reviewSession(length = 20): SessionSpec {
   };
 }
 
-/** View and window questions named by their progress keys. */
-function picksFromKeys(keys: string[]): PickQuestion[] {
-  return keys.flatMap((k) => {
+/** View, window and skill-test questions named by their progress keys. */
+function picksFromKeys(keys: string[]): AnyQuestion[] {
+  return keys.flatMap((k): AnyQuestion[] => {
     const { diagramId, regionId } = splitKey(k);
+    const pool = skillPoolOf(diagramId);
+    if (pool) {
+      const q = pool.make(regionId);
+      return q ? [q] : [];
+    }
     const d = diagramById(regionId);
     if (!d) return [];
     if (diagramId === WHICH_VIEW) return [whichView(d)];
@@ -245,7 +314,7 @@ export function keysSession(title: string, keys: string[]): SessionSpec {
 
 // ------------------------------------------------------------------ weak spots
 
-export type WeakKind = 'structure' | 'console' | 'view' | 'window' | 'heart';
+export type WeakKind = 'structure' | 'console' | 'view' | 'window' | 'heart' | 'skill';
 
 export interface WeakItem {
   key: string;
@@ -268,6 +337,12 @@ export function weakItems(stats: Record<string, RegionStats>): WeakItem[] {
       if (!d) return [];
       const view = diagramId === WHICH_VIEW;
       return [{ key, stat, kind: view ? 'view' : 'window', name: d.name, where: view ? 'Naming the view' : 'Naming its window', studyPath: learnPath(d) }];
+    }
+    const pool = skillPoolOf(diagramId);
+    if (pool) {
+      const name = skillItemName(pool.test, regionId);
+      if (!name) return [];
+      return [{ key, stat, kind: 'skill', name, where: SKILL_TEST_WHERE[pool.test], studyPath: skillStudyPath(pool.test, regionId) }];
     }
     if (diagramId === HEART_DIAGRAM_ID) {
       const name = unitName(regionId);
@@ -303,7 +378,7 @@ export const EXAM_TYPE_LABELS: Record<ExamType, string> = {
 };
 
 export interface ExamQuestion {
-  q: AnyQuestion;
+  q: Question | PickQuestion;
   type: ExamType;
   /** The echo window the view belongs to, for the score by window. */
   windowId: string;
@@ -314,7 +389,7 @@ export interface ExamQuestion {
 /** Seconds allowed per question in a timed exam. */
 export const EXAM_SECONDS_PER_QUESTION = 45;
 
-/** A mock exam: multiple choice only, spread evenly over the three windows.
+/** A mock exam: multiple choice only, spread evenly over the windows.
  *  About 70% name an outlined structure, 15% name the view and 15% name the
  *  window. Drawn at random, not from progress, so it samples everything. */
 export function buildExam(length: number): ExamQuestion[] {

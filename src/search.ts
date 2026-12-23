@@ -15,6 +15,16 @@ import type { CustomIconName } from './icons';
 import { workflows } from './data/workflows';
 import { HEART_GROUP_LABELS, HEART_PARTS } from './data/heart3d';
 import { TESTS } from './practice';
+import { FINDINGS } from './data/echo/pathology';
+
+/** Extra words the scanning-skill tests are found by. */
+const TEST_KEYS: Record<string, string> = {
+  placement: 'doppler m-mode mmode cursor sample volume pw cw tissue tdi tapse placement',
+  knobs: 'knobology gain tgc depth focus sector harmonics aliasing scale baseline optimise optimize image quality',
+  'normal-values': 'normal values ranges measurements ejection fraction lvef lavi tapse ivc e/e cut-off ase',
+  pathology: 'abnormal findings pathology effusion dilated hypertrophy thrombus',
+  protocol: 'exam order protocol sequence next view',
+};
 
 /** Search across everything the app teaches: structures, views, windows,
  *  topics, console controls, procedures, the 3D heart's parts, and the pages
@@ -226,6 +236,20 @@ function build(): Indexed[] {
     });
   }
 
+  // Abnormal findings, each a view of its own.
+  for (const f of FINDINGS) {
+    out.push({
+      id: `view:${f.diagram.id}`,
+      kind: 'view',
+      title: f.name,
+      sub: `Abnormal finding · ${f.diagram.subtitle}`,
+      to: learnPath(f.diagram),
+      icon: 'heart',
+      keys: ['abnormal finding pathology disease', f.diagram.subtitle],
+      body: f.note,
+    });
+  }
+
   for (const w of windows) {
     out.push({
       id: `window:${w.id}`,
@@ -323,11 +347,13 @@ function build(): Indexed[] {
   page('topics', 'Topics', 'Each structure once, with every view it appears in', '/learn/topics', 'anatomy groups');
   page('plates', 'Illustrated plates', 'Labelled illustrations of the heart', '/learn/plates', 'drawings illustrations');
   page('scans', 'Real scans', 'Real echocardiograms with expert outlines', '/learn/scans', 'camus dataset patient images echocardiogram');
+  page('findings', 'Abnormal findings', 'Common findings drawn beside the normal views', '/learn/findings', 'pathology disease abnormal effusion dilated hypertrophy thrombus');
+  page('order', 'Standard exam order', 'The views of a full study, in order', '/learn/order', 'protocol sequence order steps ase guideline comprehensive');
   page('heart3d', '3D heart', 'Rotate, cut and explore a model of the heart', '/learn/3d', 'model three dimensional anatomy');
   page('heart3d-quiz', '3D heart quiz', 'Find and name parts, planes and coronary territories', '/learn/3d/quiz', 'model test blood flow territories');
   for (const t of TESTS) {
     if (t.kind === 'label-all') continue;
-    page(`test-${t.id}`, t.title, `Test · ${t.blurb}`, `/practice/test/${t.id}`, 'test');
+    page(`test-${t.id}`, t.title, `Test · ${t.blurb}`, `/practice/test/${t.id}`, `test ${TEST_KEYS[t.id] ?? ''}`);
   }
   const setting = (id: string, title: string, sub: string, keys: string) =>
     page(id, title, sub, `/progress#settings-${id.split('-')[0]}`, `settings ${keys}`, 'setting');

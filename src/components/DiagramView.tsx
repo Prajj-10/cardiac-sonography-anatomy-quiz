@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Diagram } from '../types';
 
 export type RegionState = 'idle' | 'correct' | 'wrong' | 'target' | 'muted';
@@ -30,6 +30,13 @@ interface Props {
    *  the artwork does not resize underneath the reader the moment a label
    *  appears. Thumbnails leave it off and get the full frame. */
   labelSpace?: boolean;
+  /** Called with the point tapped, in the diagram's own coordinates, when
+   *  the question is a place on the image rather than a structure — where
+   *  a cursor or sample volume goes. */
+  onPoint?: (p: { x: number; y: number }) => void;
+  /** Drawn over the picture in the diagram's coordinates and clipped to it,
+   *  under the callouts: a cursor line, a sample volume. */
+  marks?: ReactNode;
 }
 
 interface Anchor { x: number; y: number; }
@@ -78,6 +85,8 @@ export function DiagramView({
   hideArtLabels,
   muteArt,
   zoomable,
+  onPoint,
+  marks,
 }: Props) {
   const uid = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -459,6 +468,20 @@ export function DiagramView({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClick={
+        onPoint
+          ? (e) => {
+              const svg = svgRef.current;
+              const m = svg?.getScreenCTM();
+              if (!svg || !m || suppressClick.current) return;
+              const pt = svg.createSVGPoint();
+              pt.x = e.clientX;
+              pt.y = e.clientY;
+              const p = pt.matrixTransform(m.inverse());
+              onPoint({ x: p.x, y: p.y });
+            }
+          : undefined
+      }
     >
       <defs>
         {diagram.clip && (
@@ -564,6 +587,7 @@ export function DiagramView({
           );
         })}
 
+        {marks && <g pointerEvents="none">{marks}</g>}
         </g>
 
         {diagram.overlay?.map((dec, i) => (

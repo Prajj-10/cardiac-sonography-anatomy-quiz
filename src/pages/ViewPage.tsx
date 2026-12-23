@@ -2,6 +2,7 @@ import { PenLine, Play } from 'lucide-react';
 import type { AppContext } from '../App';
 import type { Diagram } from '../types';
 import { diagramById } from '../data';
+import { FINDINGS } from '../data/echo/pathology';
 import { linkTo, useQueryParam } from '../router';
 import { learnPath, plateFor, practicePath, scansFor, viewForPlate, viewForScan, windowOf } from '../content';
 import { CustomIcon } from '../icons';
@@ -14,6 +15,7 @@ function parentOf(d: Diagram): { eyebrow: string; back: { to: string; label: str
   const w = windowOf(d.id);
   if (w) return { eyebrow: w.title, back: { to: `/learn/window/${w.id}`, label: w.short } };
   if (d.section === 'machine') return { eyebrow: d.machine ?? 'Console', back: { to: '/scanning', label: 'Scanning' } };
+  if (d.section === 'finding') return { eyebrow: 'Abnormal finding', back: { to: '/learn/findings', label: 'Findings' } };
   if (d.section === 'scan') return { eyebrow: 'Real scan', back: { to: '/learn/scans', label: 'Real scans' } };
   return { eyebrow: 'Illustrated plate', back: { to: '/learn/plates', label: 'Plates' } };
 }
@@ -21,6 +23,15 @@ function parentOf(d: Diagram): { eyebrow: string; back: { to: string; label: str
 /** The same view drawn three ways, offered as tabs: the echo view, the
  *  illustrated plate and the real scans. */
 function relatedTabs(d: Diagram): { label: string; to: string; current: boolean }[] {
+  // An abnormal finding pairs with the normal view it is drawn from.
+  const finding = FINDINGS.find((f) => f.diagram.id === d.id);
+  if (finding) {
+    const normal = diagramById(finding.normalId);
+    return [
+      ...(normal ? [{ label: `Normal ${normal.name}`, to: learnPath(normal), current: false }] : []),
+      { label: finding.name, to: learnPath(d), current: true },
+    ];
+  }
   const echo = d.echo ? d : d.section === 'scan' ? viewForScan(d.id) : viewForPlate(d.id);
   if (!echo) return [];
   const plate = plateFor(echo.id);

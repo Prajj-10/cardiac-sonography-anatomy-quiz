@@ -1,5 +1,5 @@
 import type { Diagram } from '../../types';
-import { art, echoView, type Part } from './build';
+import { art, echoView, type Part, type ViewSpec } from './build';
 import { arc, band, clock, ellipse, smooth, type Pt } from './geom';
 import { N } from './notes';
 import { aorticValve, lvRing, rvCrescent, tube } from './shared';
@@ -68,35 +68,36 @@ export const sub4cView: Diagram = echoView(
 
 // ================================================================ subcostal IVC
 
-export const subIvcView: Diagram = echoView(
-  {
-    id: 'echo-sub-ivc',
-    name: 'Subcostal IVC',
-    subtitle: 'IVC and hepatic vein entering the right atrium',
-    orientation:
-      'The IVC runs in through the liver and opens into the right atrium, with a hepatic vein joining it just before. The RV and tricuspid valve lie beyond — this is also an RV inflow view from below. Measure the IVC just proximal to the hepatic vein, and watch it on a sniff.',
-    orient: { kind: 'x', upLeft: 'Inferior', upRight: 'Anterior', downLeft: 'Posterior', downRight: 'Superior' },
-    echo: { ...SUBCOSTAL, marker: 'About 12 o’clock, toward the patient’s head', howTo: 'From subcostal 4C, rotate counterclockwise until the IVC lies along the screen' },
-  },
-  [
-    liver([[140, 260], [220, 170], [300, 108], [345, 100], [420, 140], [462, 200], [432, 244], [362, 272], [300, 300], [240, 318], [180, 326], [128, 300]]),
-    ...tube([[110, 342], [180, 342], [250, 356], [292, 374]], 34, { id: 'ivc', name: 'Inferior vena cava', abbr: 'IVC', group: 'vessel', note: N.ivc, confusableWith: ['hepatic-vein', 'ra'] }),
-    ...tube([[272, 176], [270, 256], [264, 340]], 18, { id: 'hepatic-vein', name: 'Hepatic vein', group: 'vessel', note: N.hepaticVein, confusableWith: ['ivc'] }),
-    { id: 'ra', name: 'Right atrium', abbr: 'RA', group: 'chamber', tone: 'blood', note: N.ra, confusableWith: ['rv', 'ivc'],
-      d: smooth([[288, 352], [330, 352], [372, 382], [372, 440], [330, 470], [276, 460], [258, 410]]) },
-    art(band([[372, 440], [334, 482], [272, 472], [248, 410], [262, 380]], 8), 'muscle'),
-    { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: `${N.rv} Seen here through its inflow, like the parasternal RV inflow view.`, confusableWith: ['ra'],
-      d: smooth([[376, 336], [430, 304], [478, 304], [490, 350], [460, 394], [402, 410], [376, 392]]) },
-    { id: 'inf-rv-wall', name: 'Inferior (posterior) RV wall', group: 'wall', tone: 'muscle', note: N.infRvWall, confusableWith: ['ant-rv-wall'],
-      d: band([[364, 322], [420, 290], [496, 292]], 10) },
-    { id: 'ant-rv-wall', name: 'Anterior RV wall', group: 'wall', tone: 'muscle', note: N.antRvWall, confusableWith: ['inf-rv-wall'],
-      d: band([[386, 422], [462, 408], [502, 360]], 10) },
-    { id: 'ptvl', name: 'Posterior tricuspid valve leaflet', abbr: 'PTVL', group: 'valve', tone: 'valve', note: N.ptvl, confusableWith: ['atvl'],
-      d: band([[368, 336], [386, 348], [396, 356]], [6, 3.5]) },
-    { id: 'atvl', name: 'Anterior tricuspid valve leaflet', abbr: 'ATVL', group: 'valve', tone: 'valve', note: N.atvl, confusableWith: ['ptvl'],
-      d: band([[376, 408], [388, 390], [394, 380]], [6, 3.5]) },
-  ],
-);
+export const SUB_IVC_SPEC: ViewSpec = {
+  id: 'echo-sub-ivc',
+  name: 'Subcostal IVC',
+  subtitle: 'IVC and hepatic vein entering the right atrium',
+  orientation:
+    'The IVC runs in through the liver and opens into the right atrium, with a hepatic vein joining it just before. The RV and tricuspid valve lie beyond — this is also an RV inflow view from below. Measure the IVC just proximal to the hepatic vein, and watch it on a sniff.',
+  orient: { kind: 'x', upLeft: 'Inferior', upRight: 'Anterior', downLeft: 'Posterior', downRight: 'Superior' },
+  echo: { ...SUBCOSTAL, marker: 'About 12 o’clock, toward the patient’s head', howTo: 'From subcostal 4C, rotate counterclockwise until the IVC lies along the screen' },
+};
+
+export const SUB_IVC_PARTS: Part[] = [
+  liver([[140, 260], [220, 170], [300, 108], [345, 100], [420, 140], [462, 200], [432, 244], [362, 272], [300, 300], [240, 318], [180, 326], [128, 300]]),
+  ...tube([[110, 342], [180, 342], [250, 356], [292, 374]], 34, { id: 'ivc', name: 'Inferior vena cava', abbr: 'IVC', group: 'vessel', note: N.ivc, confusableWith: ['hepatic-vein', 'ra'] }),
+  ...tube([[272, 176], [270, 256], [264, 340]], 18, { id: 'hepatic-vein', name: 'Hepatic vein', group: 'vessel', note: N.hepaticVein, confusableWith: ['ivc'] }),
+  { id: 'ra', name: 'Right atrium', abbr: 'RA', group: 'chamber', tone: 'blood', note: N.ra, confusableWith: ['rv', 'ivc'],
+    d: smooth([[288, 352], [330, 352], [372, 382], [372, 440], [330, 470], [276, 460], [258, 410]]) },
+  art(band([[372, 440], [334, 482], [272, 472], [248, 410], [262, 380]], 8), 'muscle'),
+  { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: `${N.rv} Seen here through its inflow, like the parasternal RV inflow view.`, confusableWith: ['ra'],
+    d: smooth([[376, 336], [430, 304], [478, 304], [490, 350], [460, 394], [402, 410], [376, 392]]) },
+  { id: 'inf-rv-wall', name: 'Inferior (posterior) RV wall', group: 'wall', tone: 'muscle', note: N.infRvWall, confusableWith: ['ant-rv-wall'],
+    d: band([[364, 322], [420, 290], [496, 292]], 10) },
+  { id: 'ant-rv-wall', name: 'Anterior RV wall', group: 'wall', tone: 'muscle', note: N.antRvWall, confusableWith: ['inf-rv-wall'],
+    d: band([[386, 422], [462, 408], [502, 360]], 10) },
+  { id: 'ptvl', name: 'Posterior tricuspid valve leaflet', abbr: 'PTVL', group: 'valve', tone: 'valve', note: N.ptvl, confusableWith: ['atvl'],
+    d: band([[368, 336], [386, 348], [396, 356]], [6, 3.5]) },
+  { id: 'atvl', name: 'Anterior tricuspid valve leaflet', abbr: 'ATVL', group: 'valve', tone: 'valve', note: N.atvl, confusableWith: ['ptvl'],
+    d: band([[376, 408], [388, 390], [394, 380]], [6, 3.5]) },
+];
+
+export const subIvcView: Diagram = echoView(SUB_IVC_SPEC, SUB_IVC_PARTS);
 
 // ================================================================ subcostal short axis, aortic valve
 
@@ -185,4 +186,27 @@ export const subSaxMitralView: Diagram = echoView(
   ],
 );
 
-export const subcostalViews: Diagram[] = [sub4cView, subIvcView, subSaxAorticView, subSaxMitralView];
+// ================================================================ subcostal abdominal aorta
+
+/** Not on the worksheets: drawn from the standard description of the view.
+ *  The aorta lies along the screen behind the liver, head end to the right
+ *  as in the IVC view, with the celiac trunk and SMA rising off its front. */
+export const subAbdAortaView: Diagram = echoView(
+  {
+    id: 'echo-sub-abd-ao',
+    name: 'Subcostal abdominal aorta',
+    subtitle: 'The proximal abdominal aorta in its length, with the celiac trunk and SMA',
+    orientation:
+      'From the IVC view, aim a little to the patient’s left: the aorta runs across the screen behind the liver, deeper than the IVC and with a thicker, brighter wall, the head end to the right. The celiac trunk and then the superior mesenteric artery leave its front, toward the transducer. Doppler here backs up findings from higher up — aortic regurgitation and coarctation.',
+    orient: { kind: 'cross', up: 'Anterior', down: 'Posterior', left: 'Inferior', right: 'Superior' },
+    echo: { ...SUBCOSTAL, marker: 'About 12 o’clock, toward the patient’s head', howTo: 'From the subcostal IVC view, angle toward the patient’s left until the aorta lies along the screen' },
+  },
+  [
+    liver([[132, 300], [190, 220], [262, 156], [320, 110], [372, 116], [450, 170], [500, 236], [478, 280], [400, 288], [320, 282], [240, 290], [170, 318]]),
+    ...tube([[0, 404], [120, 396], [250, 386], [390, 378], [530, 370], [640, 364]], 36, { id: 'abd-ao', name: 'Abdominal aorta', abbr: 'Abd Ao', group: 'vessel', note: N.abdAo, confusableWith: ['sma', 'celiac'] }),
+    ...tube([[430, 362], [440, 334], [462, 310]], 12, { id: 'celiac', name: 'Celiac trunk', group: 'vessel', note: N.celiac, confusableWith: ['sma'] }),
+    ...tube([[388, 362], [372, 334], [336, 318], [250, 314], [170, 318], [60, 326]], 11, { id: 'sma', name: 'Superior mesenteric artery', abbr: 'SMA', group: 'vessel', note: N.sma, confusableWith: ['celiac', 'abd-ao'] }),
+  ],
+);
+
+export const subcostalViews: Diagram[] = [sub4cView, subIvcView, subAbdAortaView, subSaxAorticView, subSaxMitralView];

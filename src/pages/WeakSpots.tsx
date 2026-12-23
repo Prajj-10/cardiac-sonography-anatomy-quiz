@@ -8,6 +8,7 @@ import { PageHeader, Section } from '../components/Shell';
 const GROUPS: { kinds: WeakKind[]; title: string }[] = [
   { kinds: ['structure'], title: 'Structures on echo views and plates' },
   { kinds: ['view', 'window'], title: 'Recognising views and windows' },
+  { kinds: ['skill'], title: 'Scanning skills' },
   { kinds: ['console'], title: 'Console controls' },
   { kinds: ['heart'], title: '3D heart' },
 ];

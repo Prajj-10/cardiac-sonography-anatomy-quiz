@@ -7,6 +7,8 @@ import { machines } from './machines';
 import { parasternalViews } from './echo/parasternal';
 import { apicalViews } from './echo/apical';
 import { subcostalViews } from './echo/subcostal';
+import { findingViews } from './echo/pathology';
+import { suprasternalViews } from './echo/suprasternal';
 
 export const illustrated: Diagram[] = [chestSection, fourChamber, plax, psaxAortic];
 
@@ -37,18 +39,30 @@ export const echoWindows: { id: string; title: string; blurb: string; diagrams: 
   {
     id: 'echo-apical',
     title: 'Apical window',
-    blurb: 'Four, five, three and two chamber, and the apical long axis.',
+    blurb: 'Four, five, three and two chamber, the apical long axis, and the RV-focused and coronary sinus views.',
     diagrams: apicalViews,
   },
   {
     id: 'echo-subcostal',
     title: 'Subcostal window',
-    blurb: 'Through the liver: four chamber, IVC, and short axis at the aortic and mitral valves.',
+    blurb: 'Through the liver: four chamber, IVC, abdominal aorta, and short axis at the aortic and mitral valves.',
     diagrams: subcostalViews,
+  },
+  {
+    id: 'echo-suprasternal',
+    title: 'Suprasternal window',
+    blurb: 'From the notch: the aortic arch in its length and cut across, with the pulmonary veins below.',
+    diagrams: suprasternalViews,
   },
 ];
 
-export const diagrams: Diagram[] = [...illustrated, ...echoWindows.flatMap((w) => w.diagrams), ...scans, ...machines];
+export const diagrams: Diagram[] = [
+  ...illustrated,
+  ...echoWindows.flatMap((w) => w.diagrams),
+  ...findingViews,
+  ...scans,
+  ...machines,
+];
 
 export { machines };
 

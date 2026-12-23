@@ -29,12 +29,13 @@ export interface EchoWindow {
   diagrams: Diagram[];
 }
 
-const WINDOW_HUES: Record<string, Hue> = { parasternal: 'indigo', apical: 'violet', subcostal: 'teal' };
+const WINDOW_HUES: Record<string, Hue> = { parasternal: 'indigo', apical: 'violet', subcostal: 'teal', suprasternal: 'slate' };
 
 const WINDOW_ICONS: Record<string, CustomIconName> = {
   parasternal: 'window-parasternal',
   apical: 'window-apical',
   subcostal: 'window-subcostal',
+  suprasternal: 'window-suprasternal',
 };
 
 export const windows: EchoWindow[] = echoWindows.map((w) => {

@@ -37,9 +37,10 @@ schedule that brings back what you miss.
 
 | | |
 |---|---|
-| 🫀 **17 echo views** | Every view of a standard transthoracic study, grouped by acoustic window (parasternal, apical, subcostal), plus four illustrated plates. Each shows its probe position, marker direction and screen orientation. |
+| 🫀 **22 echo views** | Every view of a standard transthoracic study, grouped by acoustic window (parasternal, apical, subcostal, suprasternal), plus four illustrated plates. Each shows its probe position, marker direction and screen orientation. |
 | 🎯 **Real practice** | *Find it* (select the structure) and *Name it* (choose from four). Wrong options are the structures people actually confuse, not random ones. Hints, a 90-second timed round, and a results screen that lets you redo the ones you missed. |
 | 🧪 **Tests** | *Which view is this?*, *Identify the window*, *Label the view* (place every label), and *Match abbreviations*. |
+| 🩺 **Scanning skills** | Place the M-mode cursor, CW line or PW and tissue Doppler sample volume on the view; fix a badly set-up image; recall ASE normal values; spot eight common abnormal findings drawn beside their normal views; and say which view comes next in a standard study. |
 | 🔁 **Review schedule** | Two correct in a row without a hint marks a structure mastered. Anything missed comes back first, then after 1, 3 and 7 days. |
 | 🧊 **3D heart** | A rotatable heart from open anatomical meshes. Cut it along the PSAX, PLAX and A4C planes and play a sweep through each, open it apart at the valves, watch the blood flow through it, and quiz on it, including which coronary artery supplies each wall. |
 | 🖥️ **Ultrasound consoles** | GE LOGIQ S8 and Philips Affiniti 70 drawn key by key: what each control does, which one fixes a given problem, and its counterpart on the other machine. Three step-by-step procedures. |
@@ -341,8 +342,8 @@ time it opens with a connection.
 
 - **Weak spots** (Practice › Weak spots): anything answered at least twice with
   less than 70% right, worst first, grouped into echo structures, view and
-  window recognition, console controls and the 3D heart. Each row opens the
-  view with that structure selected. An item leaves the list after three right
+  window recognition, scanning skills, console controls and the 3D heart.
+  Each row opens the view with that structure selected. An item leaves the list after three right
   answers in a row.
 - **Mock exam** (Practice › Mock exam): about 70% name an outlined structure,
   15% name the view and 15% name the window, spread evenly over the three
@@ -371,6 +372,33 @@ time it opens with a connection.
 - **Offline use** (Progress › Settings › App): *Save everything for offline
   use* downloads every file listed in `offline-manifest.json`, which the build
   writes. After an update the new files are fetched automatically.
+
+### Scanning skills
+
+Under Practice › Scanning skills, and in Learn for the parts worth reading
+first:
+
+- **Doppler and M-mode placement**: tap the view to put the M-mode cursor, CW
+  line, PW sample volume or tissue Doppler sample volume where it belongs, then
+  check. A cursor or CW line counts if the line from the transducer passes
+  through the target; a sample volume counts if it sits inside it. Sixteen
+  placements across PLAX, PSAX, the apical views, the subcostal IVC and
+  abdominal aorta, and the suprasternal arch.
+- **Image optimisation**: a problem with the image or the Doppler trace, and
+  four controls to choose from. Gain and TGC problems are drawn over the view.
+  Written for any machine; the consoles under Scanning show where each control
+  is on the GE and Philips machines.
+- **Normal values**: cut-offs for LV size, wall thickness, mass and ejection
+  fraction, LA volume, the right heart, IVC and RA pressure, and diastolic
+  function. Each answer names its source guideline.
+- **Abnormal findings** (Learn › Abnormal findings): pericardial and pleural
+  effusion, dilated LV and RV, left atrial enlargement, LV hypertrophy, apical
+  thrombus and a dilated IVC, each drawn on the standard view with a tab to the
+  normal one. The test mixes in normal views, so *No abnormality* is sometimes
+  the answer. The drawings are schematic: what to look for, not how to grade it.
+- **Exam order** (Learn › Standard exam order): the 21 views of a
+  comprehensive study in the ASE 2019 sequence, with what each adds. The test
+  asks which view comes next. Labs adapt the order, and the app says so.
 
 ### Shortcuts and features
 
@@ -415,6 +443,7 @@ time it opens with a connection.
     ├── router.ts               URLs, links and Back
     ├── content.ts              Windows, topics, plates, consoles and identity colours
     ├── practice.ts             Session builders and the tests registry
+    ├── skills.ts               Placement, image, normal-value, finding and exam-order questions
     ├── quiz.ts                 Question picking, choices and ordering
     ├── storage.ts              Progress, review schedule and history (localStorage)
     ├── theme.ts · motion.ts    Theme setting and shared motion helpers
@@ -423,12 +452,13 @@ time it opens with a connection.
     ├── offline.ts              Saving every file for offline use
     ├── search.ts               The search index, ranking and recent searches
     ├── styles.css              Design tokens and all styles
-    ├── pages/                  Today, Learn, ViewPage, Practice, WeakSpots, Exam, Scanning, Progress
+    ├── pages/                  Today, Learn, ViewPage, Practice, WeakSpots, Exam, Scanning, Progress, Skills
     ├── components/
     │   ├── Shell.tsx           Tab bar, rail, page header, cards
     │   ├── session.tsx         Shared question-screen pieces
     │   ├── Quiz.tsx            Question sessions on 2D views
     │   ├── DiagramView.tsx     Draws a view: art, hit regions, callouts, zoom
+    │   ├── marks.tsx           Cursors, sample volumes and image faults drawn over a view
     │   ├── Heart3D.tsx         The 3D viewer (three.js, lazy-loaded)
     │   ├── HeartQuiz.tsx       Quizzing on the 3D heart
     │   ├── LabelAll.tsx · MatchPairs.tsx · Workflow.tsx   Tests and procedures
@@ -440,7 +470,11 @@ time it opens with a connection.
     │   ├── UpdateNotice.tsx    The new-version notice and the version line in Settings
     │   └── motion.tsx          Hold-to-confirm and progress buttons, skeletons
     └── data/
-        ├── echo/               The window-by-window echo views and their shape helpers
+        ├── echo/               The window-by-window echo views, abnormal findings and shape helpers
+        ├── doppler.ts          Cursor and sample-volume placements and how they are marked
+        ├── knobs.ts            Image-optimisation problems and fixes
+        ├── normals.ts          Normal values, with their guideline
+        ├── protocol.ts         The standard order of a study
         ├── machines/           The consoles, built from geometry
         ├── scans/              CAMUS views (generated, gitignored)
         ├── heart3d.ts · heart3dQuiz.ts   3D heart parts and questions
@@ -467,7 +501,8 @@ should sit outside the structure.
 
 The window-by-window views are built from shape helpers in `src/data/echo/`,
 not cut from artwork. `geom.ts` holds the sector and the primitives (smooth
-closed curves, bands of a given width along a line, rings and ring segments),
+closed curves, bands of a given width along a line, strips that split one
+vessel into parts, rings and ring segments),
 and `build.ts` turns a list of parts into a `Diagram`. Each part is both the
 artwork and the hit region, painted in a fixed echo tone:
 
@@ -675,8 +710,13 @@ fresh clone so the gitignored CAMUS scans never appear in a published picture.
 | Window | Views |
 | --- | --- |
 | Parasternal | PLAX · RV inflow · RV outflow · PSAX at the bifurcation, aortic valve, mitral valve, papillary muscles and apex |
-| Apical | A4C · A5C · A3C · A2C · apical long axis |
-| Subcostal | Subcostal 4C · IVC · SAX at the aortic valve · SAX at the mitral valve |
+| Apical | A4C · RV-focused A4C · coronary sinus view · A5C · A3C · A2C · apical long axis |
+| Subcostal | Subcostal 4C · IVC · abdominal aorta · SAX at the aortic valve · SAX at the mitral valve |
+| Suprasternal | Long axis of the arch · short axis (arch, right pulmonary artery, left atrium and the four pulmonary veins) |
+
+The RV-focused, coronary sinus, abdominal aorta and both suprasternal views
+are drawn from the standard descriptions of the views in the ASE guidelines;
+the others follow the course worksheets.
 
 **Consoles**
 
@@ -702,6 +742,11 @@ fresh clone so the gitignored CAMUS scans never appear in a published picture.
 | Other machine | Consoles | Choose the same control on the other manufacturer's console |
 | Echo plane | 3D heart | Name the echo view a cut through the heart shows |
 | Blood supply | 3D heart | Name the coronary artery that supplies a highlighted wall |
+| Place it | Scanning skills | Put the M-mode cursor, CW line or sample volume on the view |
+| Fix the image | Scanning skills | Choose the control that fixes a described or drawn problem |
+| Normal values | Scanning skills | Choose the guideline cut-off or grade |
+| Abnormal finding | Scanning skills | Name what is wrong with a view, or say it is normal |
+| What comes next | Scanning skills | Choose the next view in a standard study |
 
 **Procedures:** a full GE exam from registration to End Exam, a GE shutdown, a
 full Philips exam, and tracing the blood flow through the 3D heart. A wrong
@@ -721,6 +766,12 @@ press names what you pressed and keeps you on the step; the best run is kept.
 | Typefaces | [Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/), Braille Institute | [SIL OFL 1.1](https://openfontlicense.org/) |
 | Icons | [Lucide](https://lucide.dev/) | ISC |
 | 3D rendering | [three.js](https://threejs.org/) | MIT |
+
+Normal values and the exam order follow the American Society of
+Echocardiography guidelines, cited where they are used: Lang et al. 2015
+(chamber quantification), Rudski et al. 2010 (right heart), Nagueh et al. 2016
+(diastolic function) and Mitchell et al. 2019 (the comprehensive examination).
+Only the numbers and the order are used; no figures or text are reproduced.
 
 The credit line under each illustration and under the 3D viewer is part of
 its CC BY licence, so leave it in place. GE LOGIQ and Philips Affiniti are

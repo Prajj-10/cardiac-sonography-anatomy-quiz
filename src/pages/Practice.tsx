@@ -1,5 +1,23 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarCheck, Check, ClipboardCheck, Eye, Link2, PenLine, Play, Shuffle, Timer, TrendingDown } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  ClipboardCheck,
+  Crosshair,
+  Eye,
+  Link2,
+  ListOrdered,
+  PenLine,
+  Play,
+  Ruler,
+  ScanSearch,
+  Shuffle,
+  SlidersHorizontal,
+  Timer,
+  TrendingDown,
+} from 'lucide-react';
 import type { AppContext } from '../App';
 import type { QuizMode, RegionGroup } from '../types';
 import { GROUP_LABELS } from '../types';
@@ -13,6 +31,7 @@ import {
   quickSession,
   reviewSession,
   testById,
+  testPoolSize,
   testSession,
   TESTS,
   topicSession,
@@ -35,6 +54,11 @@ const TEST_ICONS: Record<PracticeTest['icon'], React.ReactNode> = {
   match: <Link2 aria-hidden="true" />,
   review: <CalendarCheck aria-hidden="true" />,
   timer: <Timer aria-hidden="true" />,
+  placement: <Crosshair aria-hidden="true" />,
+  knobs: <SlidersHorizontal aria-hidden="true" />,
+  values: <Ruler aria-hidden="true" />,
+  findings: <ScanSearch aria-hidden="true" />,
+  order: <ListOrdered aria-hidden="true" />,
 };
 
 export function PracticeHome({ ctx }: { ctx: AppContext }) {
@@ -86,7 +110,7 @@ export function PracticeHome({ ctx }: { ctx: AppContext }) {
 
       <Section title="Tests">
         <div className="grid two">
-          {TESTS.map((t) => (
+          {TESTS.filter((t) => !t.skill).map((t) => (
             <LinkCard
               key={t.id}
               to={t.kind === 'label-all' ? '/learn/window/parasternal' : `/practice/test/${t.id}`}
@@ -102,6 +126,14 @@ export function PracticeHome({ ctx }: { ctx: AppContext }) {
             title="3D heart"
             meta="Find and name structures, identify echo planes and coronary territories, and trace the blood flow."
           />
+        </div>
+      </Section>
+
+      <Section title="Scanning skills">
+        <div className="grid two">
+          {TESTS.filter((t) => t.skill).map((t) => (
+            <LinkCard key={t.id} to={`/practice/test/${t.id}`} thumb={TEST_ICONS[t.icon]} hue={t.hue} title={t.title} meta={t.blurb} />
+          ))}
         </div>
       </Section>
 
@@ -311,7 +343,7 @@ export function TestSetup({ ctx, id }: { ctx: AppContext; id: string }) {
   const [length, setLength] = useState(10);
   const [timed, setTimed] = useState(false);
   if (!test || test.kind !== 'questions') return <NotFound />;
-  const viewCount = windows.reduce((n, w) => n + w.diagrams.length, 0);
+  const poolSize = testPoolSize(test.id);
 
   return (
     <div className="page narrow">
@@ -320,10 +352,10 @@ export function TestSetup({ ctx, id }: { ctx: AppContext; id: string }) {
         <fieldset>
           <legend className="eyebrow">Length</legend>
           <div className="optrow" role="radiogroup" aria-label="Number of questions">
-            {[10, viewCount].map((n) => (
+            {[10, poolSize].filter((n, i) => i === 0 || n > 10).map((n) => (
               <button key={n} className="opt" role="radio" aria-checked={!timed && length === n} disabled={timed} onClick={() => setLength(n)}>
                 <span className="box round" aria-hidden="true" />
-                {n === viewCount ? `All ${viewCount} views` : `${n} questions`}
+                {n === poolSize && n > 10 ? `All ${poolSize}${test.skill ? ' questions' : ' views'}` : `${n} questions`}
               </button>
             ))}
           </div>

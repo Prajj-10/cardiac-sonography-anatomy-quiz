@@ -1,5 +1,5 @@
 import type { Diagram } from '../../types';
-import { art, echoView } from './build';
+import { art, echoView, type Part, type ViewSpec } from './build';
 import { arc, band, bands, circle, clock, ellipse, ring, ringSeg, smooth, type Pt } from './geom';
 import { N } from './notes';
 import { aorticValve, lvRing, rvCrescent } from './shared';
@@ -8,82 +8,83 @@ const PARASTERNAL_LONG = {
   window: 'Left parasternal',
   position: 'Left sternal edge, 3rd–4th intercostal space, patient in left lateral decubitus',
 };
-const PARASTERNAL_SHORT = {
+export const PARASTERNAL_SHORT = {
   ...PARASTERNAL_LONG,
   marker: 'Toward the left shoulder, about 1–2 o’clock — rotated 90° clockwise from PLAX',
 };
 
 // ================================================================ PLAX
 
-export const plaxView: Diagram = echoView(
-  {
-    id: 'echo-plax',
-    name: 'PLAX',
-    subtitle: 'Parasternal long axis — the opening view of a standard study',
-    orientation:
-      'Anterior is at the top and the apex is off to the left. Working down from the transducer: the RV and its outflow tract, then the septum running up into the front wall of the aorta, then the LV with the mitral valve opening into it, then the left atrium. Below everything, the bright posterior pericardium and the descending aorta in cross section.',
-    orient: { kind: 'cross', up: 'Anterior', down: 'Posterior', left: 'Inferior', right: 'Superior' },
-    echo: { ...PARASTERNAL_LONG, marker: 'Toward the right shoulder, about 10–11 o’clock' },
-  },
-  [
-    // Chambers.
-    { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: N.rv, confusableWith: ['rvot', 'lv'],
-      d: smooth([[150, 250], [200, 190], [280, 182], [330, 184], [330, 238], [260, 262], [180, 296], [140, 300]]) },
-    { id: 'rvot', name: 'Right ventricular outflow tract', abbr: 'RVOT', group: 'chamber', tone: 'blood', note: N.rvot, confusableWith: ['rv', 'lvot'],
-      d: smooth([[330, 184], [420, 186], [470, 200], [500, 240], [470, 252], [400, 250], [330, 240]]) },
-    { id: 'lv', name: 'Left ventricle', abbr: 'LV', group: 'chamber', tone: 'blood', note: N.lv, confusableWith: ['la', 'lvot', 'rv'],
-      d: smooth([[92, 372], [178, 322], [252, 288], [300, 278], [340, 322], [345, 412], [285, 432], [190, 436], [100, 428]]) },
-    { id: 'lvot', name: 'Left ventricular outflow tract', abbr: 'LVOT', group: 'chamber', tone: 'blood', note: N.lvot, confusableWith: ['lv-inflow', 'aortic-root', 'rvot'],
-      d: smooth([[292, 276], [338, 262], [350, 300], [340, 326], [300, 318]]) },
-    { id: 'lv-inflow', name: 'Left ventricular inflow tract', group: 'chamber', tone: 'blood', note: N.lvInflow, confusableWith: ['lvot', 'la'],
-      d: smooth([[336, 334], [352, 352], [350, 402], [330, 414], [312, 394], [318, 352]]) },
-    { id: 'la', name: 'Left atrium', abbr: 'LA', group: 'chamber', tone: 'blood', note: N.la, confusableWith: ['lv', 'desc-ao', 'aortic-root'],
-      d: smooth([[356, 330], [410, 330], [468, 338], [494, 378], [470, 420], [405, 432], [360, 420], [348, 376]]) },
+export const PLAX_SPEC: ViewSpec = {
+  id: 'echo-plax',
+  name: 'PLAX',
+  subtitle: 'Parasternal long axis — the opening view of a standard study',
+  orientation:
+    'Anterior is at the top and the apex is off to the left. Working down from the transducer: the RV and its outflow tract, then the septum running up into the front wall of the aorta, then the LV with the mitral valve opening into it, then the left atrium. Below everything, the bright posterior pericardium and the descending aorta in cross section.',
+  orient: { kind: 'cross', up: 'Anterior', down: 'Posterior', left: 'Inferior', right: 'Superior' },
+  echo: { ...PARASTERNAL_LONG, marker: 'Toward the right shoulder, about 10–11 o’clock' },
+};
 
-    // Aorta.
-    art(band([[322, 250], [380, 246], [440, 248], [540, 234]], 8), 'bright'),
-    art(band([[352, 316], [400, 320], [455, 318], [540, 302]], 8), 'bright'),
-    { id: 'aortic-root', name: 'Aortic root', group: 'vessel', tone: 'blood', note: N.aoRoot, confusableWith: ['asc-ao', 'lvot', 'la'],
-      d: smooth([[340, 262], [380, 253], [430, 254], [458, 262], [458, 308], [430, 314], [380, 316], [350, 306]]) },
-    { id: 'asc-ao', name: 'Ascending aorta', group: 'vessel', tone: 'blood', note: N.ascAo, confusableWith: ['aortic-root', 'desc-ao'],
-      d: smooth([[460, 258], [540, 244], [545, 298], [460, 310]]) },
-    { id: 'rcc', name: 'Right coronary cusp', abbr: 'RCC', group: 'valve', tone: 'valve', confusableWith: ['ncc', 'amvl'],
-      note: `${N.rcc} In PLAX it is the anterior cusp, at the top of the root.`, d: band([[372, 252], [386, 270], [392, 282]], [6, 3]) },
-    { id: 'ncc', name: 'Non-coronary cusp', abbr: 'NCC', group: 'valve', tone: 'valve', confusableWith: ['rcc', 'pmvl'],
-      note: `${N.ncc} In PLAX it is the posterior cusp, at the bottom of the root.`, d: band([[372, 316], [386, 298], [392, 288]], [6, 3]) },
+export const PLAX_PARTS: Part[] = [
+  // Chambers.
+  { id: 'rv', name: 'Right ventricle', abbr: 'RV', group: 'chamber', tone: 'blood', note: N.rv, confusableWith: ['rvot', 'lv'],
+    d: smooth([[150, 250], [200, 190], [280, 182], [330, 184], [330, 238], [260, 262], [180, 296], [140, 300]]) },
+  { id: 'rvot', name: 'Right ventricular outflow tract', abbr: 'RVOT', group: 'chamber', tone: 'blood', note: N.rvot, confusableWith: ['rv', 'lvot'],
+    d: smooth([[330, 184], [420, 186], [470, 200], [500, 240], [470, 252], [400, 250], [330, 240]]) },
+  { id: 'lv', name: 'Left ventricle', abbr: 'LV', group: 'chamber', tone: 'blood', note: N.lv, confusableWith: ['la', 'lvot', 'rv'],
+    d: smooth([[92, 372], [178, 322], [252, 288], [300, 278], [340, 322], [345, 412], [285, 432], [190, 436], [100, 428]]) },
+  { id: 'lvot', name: 'Left ventricular outflow tract', abbr: 'LVOT', group: 'chamber', tone: 'blood', note: N.lvot, confusableWith: ['lv-inflow', 'aortic-root', 'rvot'],
+    d: smooth([[292, 276], [338, 262], [350, 300], [340, 326], [300, 318]]) },
+  { id: 'lv-inflow', name: 'Left ventricular inflow tract', group: 'chamber', tone: 'blood', note: N.lvInflow, confusableWith: ['lvot', 'la'],
+    d: smooth([[336, 334], [352, 352], [350, 402], [330, 414], [312, 394], [318, 352]]) },
+  { id: 'la', name: 'Left atrium', abbr: 'LA', group: 'chamber', tone: 'blood', note: N.la, confusableWith: ['lv', 'desc-ao', 'aortic-root'],
+    d: smooth([[356, 330], [410, 330], [468, 338], [494, 378], [470, 420], [405, 432], [360, 420], [348, 376]]) },
 
-    // Walls and pericardium.
-    { id: 'ant-peri', name: 'Anterior pericardium', group: 'neighbour', tone: 'bright', note: N.antPeri, confusableWith: ['post-peri', 'ant-rv-wall'],
-      d: band([[200, 158], [320, 150], [440, 158]], 5) },
-    { id: 'ant-rv-wall', name: 'Anterior wall of the right ventricle', group: 'wall', tone: 'muscle', confusableWith: ['ant-ivs', 'ant-peri'],
-      note: `${N.antRvWall} Measured here or from the subcostal window.`, d: band([[190, 176], [320, 168], [450, 176]], 12) },
-    { id: 'ant-ivs', name: 'Anterior interventricular septum', abbr: 'IVS', group: 'septum', tone: 'muscle', note: N.antIvs, confusableWith: ['inferolat-wall', 'ant-rv-wall'],
-      d: band([[95, 350], [180, 306], [255, 272], [322, 250]], 18) },
-    { id: 'inferolat-wall', name: 'Inferolateral wall of the left ventricle', group: 'wall', tone: 'muscle', note: N.infLatLvWall, confusableWith: ['ant-ivs', 'post-peri'],
-      d: band([[80, 446], [190, 454], [280, 450], [344, 434]], 20) },
-    art(band([[344, 432], [405, 446], [475, 432], [505, 385], [498, 340]], 8), 'muscle'),
-    { id: 'post-peri', name: 'Posterior pericardium', group: 'neighbour', tone: 'bright', note: N.postPeri, confusableWith: ['ant-peri', 'inferolat-wall'],
-      d: band([[60, 476], [190, 482], [300, 476], [400, 464], [520, 454], [610, 450]], 6) },
+  // Aorta.
+  art(band([[322, 250], [380, 246], [440, 248], [540, 234]], 8), 'bright'),
+  art(band([[352, 316], [400, 320], [455, 318], [540, 302]], 8), 'bright'),
+  { id: 'aortic-root', name: 'Aortic root', group: 'vessel', tone: 'blood', note: N.aoRoot, confusableWith: ['asc-ao', 'lvot', 'la'],
+    d: smooth([[340, 262], [380, 253], [430, 254], [458, 262], [458, 308], [430, 314], [380, 316], [350, 306]]) },
+  { id: 'asc-ao', name: 'Ascending aorta', group: 'vessel', tone: 'blood', note: N.ascAo, confusableWith: ['aortic-root', 'desc-ao'],
+    d: smooth([[460, 258], [540, 244], [545, 298], [460, 310]]) },
+  { id: 'rcc', name: 'Right coronary cusp', abbr: 'RCC', group: 'valve', tone: 'valve', confusableWith: ['ncc', 'amvl'],
+    note: `${N.rcc} In PLAX it is the anterior cusp, at the top of the root.`, d: band([[372, 252], [386, 270], [392, 282]], [6, 3]) },
+  { id: 'ncc', name: 'Non-coronary cusp', abbr: 'NCC', group: 'valve', tone: 'valve', confusableWith: ['rcc', 'pmvl'],
+    note: `${N.ncc} In PLAX it is the posterior cusp, at the bottom of the root.`, d: band([[372, 316], [386, 298], [392, 288]], [6, 3]) },
 
-    // Mitral apparatus.
-    { id: 'amvl', name: 'Anterior mitral valve leaflet', abbr: 'AMVL', group: 'valve', tone: 'valve', confusableWith: ['pmvl', 'rcc'],
-      note: `${N.amvl} In PLAX its hinge is continuous with the back wall of the aorta.`, d: band([[352, 318], [333, 345], [306, 376]], [6, 3.5]) },
-    { id: 'pmvl', name: 'Posterior mitral valve leaflet', abbr: 'PMVL', group: 'valve', tone: 'valve', note: N.pmvl, confusableWith: ['amvl', 'ncc'],
-      d: band([[344, 428], [330, 410], [314, 400]], [6, 3.5]) },
-    { id: 'chordae', name: 'Chordae tendineae', group: 'apparatus', tone: 'valve', note: N.chordae, confusableWith: ['pm-pap', 'pmvl'],
-      d: bands(band([[306, 376], [266, 396], [238, 410]], 2.5), band([[314, 400], [272, 410], [242, 418]], 2.5)) },
-    { id: 'pm-pap', name: 'Posteromedial papillary muscle', group: 'apparatus', tone: 'muscle', note: N.pmPap, confusableWith: ['chordae', 'inferolat-wall'],
-      d: smooth([[206, 430], [214, 410], [236, 404], [252, 416], [242, 432], [218, 438]]) },
+  // Walls and pericardium.
+  { id: 'ant-peri', name: 'Anterior pericardium', group: 'neighbour', tone: 'bright', note: N.antPeri, confusableWith: ['post-peri', 'ant-rv-wall'],
+    d: band([[200, 158], [320, 150], [440, 158]], 5) },
+  { id: 'ant-rv-wall', name: 'Anterior wall of the right ventricle', group: 'wall', tone: 'muscle', confusableWith: ['ant-ivs', 'ant-peri'],
+    note: `${N.antRvWall} Measured here or from the subcostal window.`, d: band([[190, 176], [320, 168], [450, 176]], 12) },
+  { id: 'ant-ivs', name: 'Anterior interventricular septum', abbr: 'IVS', group: 'septum', tone: 'muscle', note: N.antIvs, confusableWith: ['inferolat-wall', 'ant-rv-wall'],
+    d: band([[95, 350], [180, 306], [255, 272], [322, 250]], 18) },
+  { id: 'inferolat-wall', name: 'Inferolateral wall of the left ventricle', group: 'wall', tone: 'muscle', note: N.infLatLvWall, confusableWith: ['ant-ivs', 'post-peri'],
+    d: band([[80, 446], [190, 454], [280, 450], [344, 434]], 20) },
+  art(band([[344, 432], [405, 446], [475, 432], [505, 385], [498, 340]], 8), 'muscle'),
+  { id: 'post-peri', name: 'Posterior pericardium', group: 'neighbour', tone: 'bright', note: N.postPeri, confusableWith: ['ant-peri', 'inferolat-wall'],
+    d: band([[60, 476], [190, 482], [300, 476], [400, 464], [520, 454], [610, 450]], 6) },
 
-    // Behind the heart.
-    art(ring([346, 447], 9, 13), 'rim'),
-    { id: 'coronary-sinus', name: 'Coronary sinus', group: 'vessel', tone: 'vessel', note: N.coronarySinus, confusableWith: ['desc-ao'],
-      d: circle([346, 447], 9) },
-    art(ring([394, 496], 20, 26), 'rim'),
-    { id: 'desc-ao', name: 'Descending thoracic aorta', group: 'vessel', tone: 'vessel', note: N.descAo, confusableWith: ['coronary-sinus', 'la'],
-      d: circle([394, 496], 20) },
-  ],
-);
+  // Mitral apparatus.
+  { id: 'amvl', name: 'Anterior mitral valve leaflet', abbr: 'AMVL', group: 'valve', tone: 'valve', confusableWith: ['pmvl', 'rcc'],
+    note: `${N.amvl} In PLAX its hinge is continuous with the back wall of the aorta.`, d: band([[352, 318], [333, 345], [306, 376]], [6, 3.5]) },
+  { id: 'pmvl', name: 'Posterior mitral valve leaflet', abbr: 'PMVL', group: 'valve', tone: 'valve', note: N.pmvl, confusableWith: ['amvl', 'ncc'],
+    d: band([[344, 428], [330, 410], [314, 400]], [6, 3.5]) },
+  { id: 'chordae', name: 'Chordae tendineae', group: 'apparatus', tone: 'valve', note: N.chordae, confusableWith: ['pm-pap', 'pmvl'],
+    d: bands(band([[306, 376], [266, 396], [238, 410]], 2.5), band([[314, 400], [272, 410], [242, 418]], 2.5)) },
+  { id: 'pm-pap', name: 'Posteromedial papillary muscle', group: 'apparatus', tone: 'muscle', note: N.pmPap, confusableWith: ['chordae', 'inferolat-wall'],
+    d: smooth([[206, 430], [214, 410], [236, 404], [252, 416], [242, 432], [218, 438]]) },
+
+  // Behind the heart.
+  art(ring([346, 447], 9, 13), 'rim'),
+  { id: 'coronary-sinus', name: 'Coronary sinus', group: 'vessel', tone: 'vessel', note: N.coronarySinus, confusableWith: ['desc-ao'],
+    d: circle([346, 447], 9) },
+  art(ring([394, 496], 20, 26), 'rim'),
+  { id: 'desc-ao', name: 'Descending thoracic aorta', group: 'vessel', tone: 'vessel', note: N.descAo, confusableWith: ['coronary-sinus', 'la'],
+    d: circle([394, 496], 20) },
+];
+
+export const plaxView: Diagram = echoView(PLAX_SPEC, PLAX_PARTS);
 
 // ================================================================ RV inflow
 
@@ -211,7 +212,7 @@ function psaxGreatVessels(bifurcation: boolean) {
   ];
 }
 
-const PSAX_GREAT_ORIENT = { kind: 'cross' as const, up: 'Anterior', down: 'Posterior', left: 'Right', right: 'Left' };
+export const PSAX_GREAT_ORIENT = { kind: 'cross' as const, up: 'Anterior', down: 'Posterior', left: 'Right', right: 'Left' };
 
 export const psaxBifurcationView: Diagram = echoView(
   {

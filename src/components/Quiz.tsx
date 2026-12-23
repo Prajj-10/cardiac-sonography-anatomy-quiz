@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { List } from 'lucide-react';
 import { answerIdOf, buildChoices, refOf, type AnyQuestion, type Question } from '../quiz';
+import { placementCorrect, TOOL_LABELS } from '../data/doppler';
+import type { Pt } from '../data/echo/geom';
+import { EffectMarks, PlacementMarks } from './marks';
 import type { Diagram, Region, RegionStats } from '../types';
 import { GROUP_LABELS } from '../types';
 import { recordAttempt, recordSession } from '../storage';
@@ -120,6 +123,8 @@ function Runner({
   const [hints, setHints] = useState(0);
   const [listMode, setListMode] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(spec.timeLimit);
+  // Where the cursor or sample volume has been put, on a placement question.
+  const [placed, setPlaced] = useState<Pt | null>(null);
   const timed = spec.timeLimit !== undefined;
 
   const q = questions[index];
@@ -143,11 +148,13 @@ function Runner({
 
   // ------------------------------------------------------------- what is asked
   const isRegion = q.kind === 'region';
+  const placing = q.kind === 'place';
   const pointing = isRegion && (q.mode === 'find' || q.mode === 'function') && !listMode;
-  const rightId = q.kind === 'pick' ? q.answerId : answerIdOf(q);
+  const rightId = q.kind === 'pick' ? q.answerId : q.kind === 'place' ? '' : answerIdOf(q);
 
   const choices: Choice[] = useMemo(() => {
     if (q.kind === 'pick') return q.choices;
+    if (q.kind === 'place') return [];
     if (q.mode === 'find' || q.mode === 'function') {
       return listMode ? buildChoices(q.region, q.diagram.regions).map((r) => ({ id: r.id, label: r.name })) : [];
     }
@@ -156,12 +163,12 @@ function Runner({
 
   // Hints on a choice question rule out wrong answers, one per hint.
   const removed = useMemo(() => {
-    if (pointing) return [];
+    if (pointing || placing) return [];
     const wrong = choices.filter((c) => c.id !== rightId).map((c) => c.id);
     const firstIsClue = q.kind === 'pick' && !!q.clue;
     const n = Math.max(0, Math.min(hints - (firstIsClue ? 1 : 0), wrong.length - 1));
     return wrong.slice(0, n);
-  }, [choices, hints, rightId, pointing, q]);
+  }, [choices, hints, rightId, pointing, placing, q]);
 
   // ------------------------------------------------------------- answering
   const answer = (correct: boolean, picked?: string) => {
@@ -174,18 +181,27 @@ function Runner({
     if (!credited && !missed.some((m) => m.ref === ref)) {
       setMissed((m) => [...m, { ref, item: missedItem(q, picked) }]);
     }
-    const stat = q.kind === 'pick' ? q.stat : { diagramId: q.diagram.id, regionId: q.region.id };
+    const stat = q.kind === 'region' ? { diagramId: q.diagram.id, regionId: q.region.id } : q.stat;
     onStatsChange(
       recordAttempt({
         ...stat,
-        mode: q.kind === 'pick' ? 'name' : q.mode,
+        mode: q.kind === 'region' ? q.mode : 'name',
         correct: credited,
         at: Date.now(),
       }),
     );
   };
 
+  const check = () => {
+    if (answered || q.kind !== 'place' || !placed) return;
+    answer(placementCorrect(q.task, placed), 'placed');
+  };
+
   const next = () => {
+    if (placing && !answered) {
+      check();
+      return;
+    }
     if (!answered) return;
     if (index + 1 >= questions.length) {
       finish();
@@ -195,6 +211,7 @@ function Runner({
     setAnswered(null);
     setHints(0);
     setListMode(false);
+    setPlaced(null);
   };
 
   const hint = () => {
@@ -218,7 +235,7 @@ function Runner({
   const diagram = q.diagram;
   const states = useMemo(() => {
     const s: Record<string, RegionState> = {};
-    if (q.kind === 'pick') return s;
+    if (q.kind !== 'region') return s;
     if (!pointing && !listMode) {
       for (const r of diagram.regions) s[r.id] = r.id === q.region.id ? (answered ? 'correct' : 'target') : 'muted';
       return s;
@@ -236,7 +253,13 @@ function Runner({
   const labelled = answered && q.kind === 'region' ? [q.region.id] : [];
   // A view test shows the view with no lettering, since the names would
   // give the answer away.
-  const hideLetters = q.kind === 'pick' || (!!spec.hideLegends && !answered);
+  const hideLetters = q.kind !== 'region' || (!!spec.hideLegends && !answered);
+  const marks =
+    q.kind === 'place' ? (
+      <PlacementMarks task={q.task} placed={placed} answered={answered ? { correct: answered.correct } : null} showTarget={hints >= 2} />
+    ) : q.kind === 'pick' && q.effect ? (
+      <EffectMarks effect={q.effect} />
+    ) : undefined;
 
   return (
     <div className="session">
@@ -261,6 +284,8 @@ function Runner({
               muteArt={!!answered}
               interactive={pointing && !answered}
               onPick={(id) => answer(id === rightId, id)}
+              onPoint={placing && !answered ? (p) => setPlaced([p.x, p.y]) : undefined}
+              marks={marks}
             />
           </div>
           <Credit diagram={diagram} />
@@ -301,13 +326,18 @@ function Runner({
                   question: promptText(),
                   answer: explained(q).name,
                   picked: pickedName(q, answered.picked),
-                  ref: q.kind === 'pick' ? `${q.test}:${q.stat.diagramId}/${q.stat.regionId}` : `${q.mode}:${q.diagram.id}/${q.region.id}`,
+                  ref: q.kind === 'region' ? `${q.mode}:${q.diagram.id}/${q.region.id}` : `${q.test}:${q.stat.diagramId}/${q.stat.regionId}`,
                 })}
               />
             </>
           ) : (
             <>
               {hints > 0 && hints < HINTS && <HintNote step={hints} of={HINTS}>{hintText(q, hints, pointing)}</HintNote>}
+              {placing && (
+                <button className="btn btn-primary btn-lg btn-block" disabled={!placed} onClick={check}>
+                  Check placement
+                </button>
+              )}
               {!timed && <HintButton left={HINTS - hints} total={HINTS} onClick={hint} />}
               {pointing && (
                 <button className="btn btn-ghost btn-block" onClick={() => setListMode(true)}>
@@ -316,8 +346,15 @@ function Runner({
                 </button>
               )}
               <p className="faint small keyhint">
-                {pointing ? 'Select the structure on the image.' : 'Choose an answer.'}
-                <span className="keysonly"> {pointing ? 'Press H' : 'Press 1 to 4 to answer, H'} for a hint, Esc to end.</span>
+                {placing
+                  ? 'Tap the image to place it, tap again to move it, then check.'
+                  : pointing
+                    ? 'Select the structure on the image.'
+                    : 'Choose an answer.'}
+                <span className="keysonly">
+                  {' '}
+                  {placing ? 'Press Enter to check, H' : pointing ? 'Press H' : 'Press 1 to 4 to answer, H'} for a hint, Esc to end.
+                </span>
               </p>
             </>
           )}
@@ -337,6 +374,13 @@ function article(d: Diagram) {
 function QuestionPrompt({ q, listMode }: { q: AnyQuestion; listMode: boolean }) {
   if (q.kind === 'pick') {
     return <Prompt meta={testMeta(q.test)}>{q.prompt}</Prompt>;
+  }
+  if (q.kind === 'place') {
+    return (
+      <Prompt meta={`${testMeta(q.test)} · ${q.diagram.name}`}>
+        Place the <b>{TOOL_LABELS[q.task.tool]}</b> {q.task.purpose}.
+      </Prompt>
+    );
   }
   const meta = `${MODE_INFO[q.mode].label} · ${q.diagram.name}`;
   const a = article(q.diagram);
@@ -377,8 +421,17 @@ function QuestionPrompt({ q, listMode }: { q: AnyQuestion; listMode: boolean }) 
   }
 }
 
+const TEST_META: Record<string, string> = {
+  'which-view': 'Test · Name the echo view',
+  'which-window': 'Test · Name the acoustic window',
+  placement: 'Doppler and M-mode',
+  knobs: 'Image optimisation',
+  'normal-values': 'Normal values',
+  pathology: 'Abnormal findings',
+};
+
 function testMeta(test: string) {
-  return test === 'which-view' ? 'Test · Name the echo view' : test === 'which-window' ? 'Test · Name the acoustic window' : 'Test';
+  return TEST_META[test] ?? 'Test';
 }
 
 /** Lower-case a structure name mid-sentence, but keep abbreviations. */
@@ -396,6 +449,7 @@ function nameOf(q: Question, id?: string): string | undefined {
 function wrongLine(q: AnyQuestion, a: Answered, hints: number): string | null {
   if (a.correct) return hints > 0 ? 'Answered with a hint, so this question will come up again soon.' : null;
   if (!a.picked) return 'The answer is shown.';
+  if (q.kind === 'place') return 'Yours is in red; a correct placement is in green, over the area that counts.';
   if (q.kind === 'pick') {
     const picked = q.choices.find((c) => c.id === a.picked);
     return picked ? `You chose ${picked.label}.` : null;
@@ -414,6 +468,7 @@ function wrongLine(q: AnyQuestion, a: Answered, hints: number): string | null {
 
 function pickedName(q: AnyQuestion, id?: string): string | undefined {
   if (!id) return undefined;
+  if (q.kind === 'place') return 'a placement outside the target';
   return q.kind === 'pick' ? q.choices.find((c) => c.id === id)?.label : nameOf(q, id);
 }
 
@@ -421,6 +476,7 @@ function pickedName(q: AnyQuestion, id?: string): string | undefined {
  *  the counterpart, since that is the answer. */
 function explained(q: AnyQuestion): { name: string; note: string } {
   if (q.kind === 'pick') return q.explain;
+  if (q.kind === 'place') return { name: q.task.name, note: q.task.note };
   if (q.mode === 'cross') {
     const answer = q.choices?.find((c) => c.id === q.answerId);
     if (answer) return answer;
@@ -440,6 +496,13 @@ function hintText(q: AnyQuestion, step: number, pointing: boolean): string {
     if (step === 1 && q.clue) return q.clue;
     return 'One incorrect answer has been removed.';
   }
+  if (q.kind === 'place') {
+    if (step === 1)
+      return q.task.tool === 'mmode' || q.task.tool === 'cw'
+        ? 'The cursor runs from the transducer through the point you tap, so what matters is the line it takes.'
+        : 'The sample volume sits exactly where you tap, so what matters is the spot.';
+    return 'The area that counts is outlined in amber.';
+  }
   const group = groupWord(q.region.group);
   if (pointing) {
     if (step === 1) return `It is one of the ${group}.`;
@@ -449,6 +512,7 @@ function hintText(q: AnyQuestion, step: number, pointing: boolean): string {
 }
 
 function missedItem(q: AnyQuestion, picked?: string): MissedItem {
+  if (q.kind === 'place') return { key: refOf(q), name: q.task.name, detail: q.diagram.name };
   if (q.kind === 'pick') {
     const p = q.choices.find((c) => c.id === picked);
     return { key: refOf(q), name: q.explain.name, detail: p ? `you chose ${p.label}` : undefined };

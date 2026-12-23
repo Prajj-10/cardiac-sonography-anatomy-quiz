@@ -11,6 +11,7 @@ import { MatchPairs } from './components/MatchPairs';
 import { diagramById } from './data';
 import { Today } from './pages/Today';
 import { LearnHome, PlatesPage, ScansPage, TopicPage, TopicsPage, WindowPage } from './pages/Learn';
+import { FindingsPage, OrderPage } from './pages/Skills';
 import { ViewPage } from './pages/ViewPage';
 import { PracticeHome, TestSetup, ViewSetup } from './pages/Practice';
 import { ProcedurePage, ScanningHome } from './pages/Scanning';
@@ -88,6 +89,8 @@ export default function App() {
   else if (path === '/learn/topics') page = <TopicsPage ctx={ctx} />;
   else if (path === '/learn/plates') page = <PlatesPage ctx={ctx} />;
   else if (path === '/learn/scans') page = <ScansPage ctx={ctx} />;
+  else if (path === '/learn/findings') page = <FindingsPage ctx={ctx} />;
+  else if (path === '/learn/order') page = <OrderPage ctx={ctx} />;
   else if ((m = match('/learn/window/:id', path))) page = <WindowPage ctx={ctx} id={m.id} />;
   else if ((m = match('/learn/topic/:id', path))) page = <TopicPage ctx={ctx} id={m.id} />;
   else if ((m = match('/learn/view/:id', path))) page = <ViewPage ctx={ctx} id={m.id} />;
